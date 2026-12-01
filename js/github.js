@@ -3,6 +3,7 @@
 
 const API = "https://api.github.com";
 const SETTINGS_MESSAGE = "🎩 House rules updated from the ledger";
+const FOUNTAIN_MESSAGE = "🎩 The fountain account, brought up to date";
 
 // Which permission each kind of call needs, in the words GitHub's token page uses.
 const AREA_PERMISSION = {
@@ -296,6 +297,26 @@ export function liveClient(token, repo) {
         }
       }
       return null;
+    },
+
+    /** The Fountain account (fountain.json): {sha, json} or null when there isn't one yet. */
+    async fountainFile() {
+      try {
+        const file = await call("GET", `${R}/contents/fountain.json`, { area: "contents" });
+        let json = null;
+        try { json = JSON.parse(fromBase64(file.content || "")); } catch (_) { json = null; }
+        return { sha: file.sha, json };
+      } catch (err) {
+        if (err instanceof GitHubError && err.status === 404) return null;
+        throw err;
+      }
+    },
+
+    /** Writes the Fountain account. sha: the file's current sha (absent for a new file). */
+    saveFountainFile(json, sha) {
+      const body = { message: FOUNTAIN_MESSAGE, content: toBase64(JSON.stringify(json, null, 2) + "\n") };
+      if (sha) body.sha = sha;
+      return call("PUT", `${R}/contents/fountain.json`, { area: "contents", body });
     },
 
     async defaultBranch() {

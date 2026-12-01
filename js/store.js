@@ -17,6 +17,8 @@ const KEYS = {
   waitLine: "ledger.lastWaitLine",
   accounts: "ledger.accounts",    // last good accounts.json ({missing: true} when there is none yet)
   accountsReq: "ledger.accountsRequest",   // the request for the big picture that awaits its statement
+  fountain: "ledger.fountain",    // the Fountain account: {doc, dirty, syncedAt}
+  fountainDemo: "ledger.fountainDemo",     // the same, for the sample household (never leaves the phone)
 };
 
 export const DEFAULT_REPO = "patrick-simpson/Hevy-Butler";
@@ -55,7 +57,7 @@ export const store = {
   /** "Forget my key": wipes the key and everything cached from the private repo. */
   forget() {
     for (const k of [KEYS.token, KEYS.repo, KEYS.mode, KEYS.data, KEYS.dataAt, KEYS.branch, KEYS.pending, KEYS.saved,
-      KEYS.ask, KEYS.askFresh, KEYS.convo, KEYS.accounts, KEYS.accountsReq]) set(k, null);
+      KEYS.ask, KEYS.askFresh, KEYS.convo, KEYS.accounts, KEYS.accountsReq, KEYS.fountain]) set(k, null);
   },
 
   cachedData() {
@@ -98,6 +100,15 @@ export const store = {
   /** The request for the big picture awaiting its statement: {request_id, at, runId, runUrl} or null. */
   pendingAccounts() { return getJSON(KEYS.accountsReq, null); },
   setPendingAccounts(p) { set(KEYS.accountsReq, p ? JSON.stringify(p) : null); },
+
+  /** The Fountain account as this phone has it: {doc, dirty, syncedAt}. */
+  cachedFountain(demo) {
+    return getJSON(demo ? KEYS.fountainDemo : KEYS.fountain, null) || { doc: null, dirty: false, syncedAt: 0 };
+  },
+  saveFountain(demo, doc, dirty, syncedAt) {
+    set(demo ? KEYS.fountainDemo : KEYS.fountain, JSON.stringify({ doc, dirty: !!dirty, syncedAt: syncedAt || 0 }));
+  },
+  clearDemoFountain() { set(KEYS.fountainDemo, null); },
 
   get lastWaitLine() { return Number(get(KEYS.waitLine)); },
   set lastWaitLine(i) { set(KEYS.waitLine, String(i)); },

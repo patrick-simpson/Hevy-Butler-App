@@ -8,7 +8,7 @@
 // RELEASE: run `python3 tools/bump_version.py` (it bumps the edition here, in
 // index.html, js/app.js and styles.css together; js/boot.js checks they match).
 
-const VERSION = "ledger-v6";
+const VERSION = "ledger-v7";
 const SHELL = [
   "./",
   "./index.html",
@@ -16,7 +16,7 @@ const SHELL = [
   "./manifest.webmanifest",
   "./settings_schema.json",
   "./demo-data.json",
-  "./js/boot.js?b=ledger-v6",
+  "./js/boot.js?b=ledger-v7",
   "./js/app.js",
   "./js/dom.js",
   "./js/time.js",
@@ -28,6 +28,7 @@ const SHELL = [
   "./js/eggs.js",
   "./js/ask.js",
   "./js/accounts.js",
+  "./js/fountain.js",
   "./js/views/welcome.js",
   "./js/views/ledger.js",
   "./js/views/awaiting.js",
@@ -37,6 +38,7 @@ const SHELL = [
   "./js/views/book.js",
   "./js/views/rules.js",
   "./js/views/diary.js",
+  "./js/views/fountain.js",
   "./icons/icon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

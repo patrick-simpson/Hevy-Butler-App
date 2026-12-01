@@ -1,7 +1,7 @@
 // The Butler's Ledger: app shell, routing, refresh, Sync and the top hat.
 
 // This file's edition; js/boot.js checks it matches the page and the styles.
-window.LEDGER_BUILD = "ledger-v6";
+window.LEDGER_BUILD = "ledger-v7";
 
 import { h, mount, clear, buzz, prefersReducedMotion } from "./dom.js";
 import { store } from "./store.js";
@@ -17,8 +17,10 @@ import { renderRules } from "./views/rules.js";
 import { renderDiary } from "./views/diary.js";
 import { renderAsk } from "./views/ask.js";
 import { renderAccounts } from "./views/accounts.js";
+import { renderFountain } from "./views/fountain.js";
 import { bindAsk, loadConversation, askState } from "./ask.js";
 import { bindAccounts, loadAccounts, accState } from "./accounts.js";
+import { bindFountain, retryFountain } from "./fountain.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,6 +32,7 @@ const ROUTES = {
   rules: renderRules,
   diary: renderDiary,
   accounts: renderAccounts,
+  fountain: renderFountain,
 };
 
 const ctx = {
@@ -65,18 +68,20 @@ const ctx = {
     if (!client.demo && cached.data) { ctx.data = cached.data; ctx.dataAt = cached.at; }
     bindAsk(ctx);
     bindAccounts(ctx);
+    bindFountain(ctx);
     updateChrome();
     refresh({ quiet: !!ctx.data });
   },
   leave() {
     if (!ctx.demo) store.forget();
-    else store.mode = null;
+    else { store.mode = null; store.clearDemoFountain(); }
     ctx.client = null;
     ctx.data = null;
     ctx.proposalsCount = null;
     ctx.round = null;
     bindAsk(ctx);
     bindAccounts(ctx);
+    bindFountain(ctx);
     updateChrome();
     ctx.navigate("welcome");
     render();
@@ -608,6 +613,8 @@ function boot() {
     setTimeout(() => { if (!$("slip").classList.contains("is-in")) $("slip").hidden = true; }, 260);
   });
   window.addEventListener("hashchange", render);
+  // Signal again: send any fountain drinks logged while it was away.
+  window.addEventListener("online", retryFountain);
   // Back from the background (an app left open for days): freshen up.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible" || !ctx.client) return;
@@ -622,12 +629,14 @@ function boot() {
     if (cached.data) { ctx.data = cached.data; ctx.dataAt = cached.at; }
     bindAsk(ctx);
     bindAccounts(ctx);
+    bindFountain(ctx);
     render();
     refresh({ quiet: true });
   } else if (mode === "demo") {
     ctx.client = demoClient();
     bindAsk(ctx);
     bindAccounts(ctx);
+    bindFountain(ctx);
     render();
     refresh({ quiet: true });
   } else {

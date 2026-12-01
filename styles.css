@@ -29,7 +29,7 @@
    ========================================================================== */
 
 :root {
-  --ledger-build: "ledger-v6";   /* must match sw.js VERSION; see tools/bump_version.py */
+  --ledger-build: "ledger-v7";   /* must match sw.js VERSION; see tools/bump_version.py */
   --paper: #F4EEE1;
   --paper-light: #FBF8F1;     /* memos, inputs: a fresher sheet */
   --paper-deep: #E9DFC9;      /* section tabs not in use */
@@ -1617,7 +1617,7 @@ body[data-route="welcome"] .slip { bottom: calc(env(safe-area-inset-bottom) + 1r
   left: 0; right: 0; bottom: 0;
   z-index: 25;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--paper-deep);
   border-top: 1px solid var(--ink);
@@ -1642,8 +1642,8 @@ body[data-route="welcome"] .slip { bottom: calc(env(safe-area-inset-bottom) + 1r
   font-variant-caps: all-small-caps;
   letter-spacing: 0.07em;
   font-weight: 600;
-  /* Never wider than a fifth of the screen allows, even with Android's largest text. */
-  font-size: min(1.0625rem, 4.6vw);
+  /* Never wider than a sixth of the screen allows, even with Android's largest text. */
+  font-size: min(1.0625rem, 3.9vw);
   line-height: 1.4rem;
   white-space: nowrap;
   max-width: 100%;
@@ -1688,7 +1688,7 @@ body[data-route="welcome"] .slip { bottom: calc(env(safe-area-inset-bottom) + 1r
   .display { font-size: 2rem; line-height: calc(var(--lh) * 1.375); }
   .welcome .display { font-size: 2.25rem; }
   .mast-name { font-size: 1.25rem; }
-  .tab-name { font-size: min(1rem, 4.3vw); letter-spacing: 0.04em; }
+  .tab-name { font-size: min(1rem, 3.8vw); letter-spacing: 0.02em; }
   .memo { padding-left: 0.75rem; padding-right: 0.75rem; }
 }
 
@@ -1710,3 +1710,71 @@ body[data-route="welcome"] .slip { bottom: calc(env(safe-area-inset-bottom) + 1r
 .ledger > header + .section, .ledger > .due + .section { margin-top: calc(var(--lh) * 0.75); }
 .ledger .lifts .group-head:first-of-type { margin-top: calc(var(--lh) * 0.25); }
 .memo.is-approve .memo-status.phase-done .reply-label { margin-right: -6.5rem; }   /* the label may run under the seal's space */
+
+/* ------------------------------------------------------ fountain account -- */
+
+.fountain-hero {
+  margin-top: calc(var(--lh) * 0.75);
+  padding: calc(var(--lh) * 0.5) 0.9rem calc(var(--lh) * 0.6);
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 4px 0 -2px var(--paper), 0 4px 0 -0.5px var(--ink);  /* the ledger's double rule */
+  background: var(--paper-light);
+}
+.fountain-status {
+  font-variant-caps: all-small-caps; letter-spacing: 0.09em; font-weight: 600;
+  font-size: 1.1875rem; color: var(--ink-2);
+}
+.fountain-hero.is-paid .fountain-status {
+  font-variant-caps: normal; letter-spacing: 0.06em;
+  font-size: 1.5rem; color: var(--green);
+}
+.fountain-figure {
+  font-size: 3.25rem; line-height: 1.1; font-weight: 600;
+  color: var(--red); letter-spacing: -0.01em;
+  margin-top: 0.1rem;
+}
+.fountain-hero.is-paid .fountain-figure { color: var(--green); }
+.fountain-caption { font-style: italic; color: var(--ink-2); }
+.fountain-progress { margin-top: calc(var(--lh) * 0.5); }
+.fountain-bar { display: block; width: 100%; height: 0.9rem; border: 1px solid var(--ink); }
+.fountain-bar-track { fill: var(--paper-deep); }
+.fountain-bar-fill { fill: var(--red); }
+.fountain-hero.is-paid .fountain-bar-fill { fill: var(--green); }
+.fountain-under { margin-top: calc(var(--lh) * 0.3); }
+.fountain-under strong { font-weight: 600; }
+
+.fountain-buttons { display: flex; flex-direction: column; gap: 0.65rem; }
+.fountain-btn {
+  flex-direction: column; align-items: flex-start;
+  min-height: 4.25rem; padding: 0.5rem 1rem; width: 100%;
+  text-align: left;
+}
+.fountain-btn-name { font-size: 1.3125rem; line-height: 1.2; }
+.fountain-btn-detail {
+  font-variant-caps: normal; letter-spacing: 0; font-weight: 400;
+  font-size: 1rem; font-style: italic; opacity: 0.92;
+}
+.fountain-sync { margin-top: 0; flex: 1 1 12rem; }
+
+.fountain-table { margin: 0; }
+.fountain-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; align-items: baseline;
+  padding: 0.2rem 0; border-bottom: 1px solid var(--rule);
+}
+.fountain-row dt { margin: 0; }
+.fountain-row dd { margin: 0; text-align: right; }
+.fountain-row.is-sub dt { padding-left: 1rem; color: var(--ink-2); font-style: italic; font-size: 1rem; }
+.fountain-row.is-sub dd { color: var(--ink-2); font-size: 1rem; }
+.fountain-row.is-total { border-bottom: 1px solid var(--ink); font-weight: 600; }
+.fountain-row.is-gap { margin-top: calc(var(--lh) * 0.5); }
+.fountain-row.is-good dd { color: var(--green); font-weight: 600; }
+
+.fountain-history .day-head { margin-left: calc(-1 * (var(--margin) + var(--gap))); margin-top: calc(var(--lh) * 0.5); }
+.fountain-day-list > .fountain-entry { padding: calc(var(--lh) * 0.35) 0; border-bottom: 1px solid var(--rule); }
+.fountain-entry .margin { display: flex; flex-direction: column; align-items: flex-end; }
+.fountain-entry .time { font-size: 1rem; line-height: var(--lh); color: var(--ink-2); }
+.fountain-entry .ampm { font-variant-caps: all-small-caps; letter-spacing: 0.06em; font-size: 0.9375rem; line-height: 1rem; color: var(--ink-3); }
+.fountain-entry-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.5rem; align-items: start; }
+.fountain-entry-text { line-height: var(--lh); }
+.fountain-entry-sums { display: block; font-size: 0.9375rem; line-height: 1.35rem; }
+.fountain-strike { min-height: 2.75rem; font-size: 1rem; }
