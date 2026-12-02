@@ -29,7 +29,7 @@
    ========================================================================== */
 
 :root {
-  --ledger-build: "ledger-v10";   /* must match sw.js VERSION; see tools/bump_version.py */
+  --ledger-build: "ledger-v11";   /* must match sw.js VERSION; see tools/bump_version.py */
   --paper: #F4EEE1;
   --paper-light: #FBF8F1;     /* memos, inputs: a fresher sheet */
   --paper-deep: #E9DFC9;      /* section tabs not in use */
@@ -1752,7 +1752,7 @@ body[data-route="welcome"] .slip { bottom: calc(env(safe-area-inset-bottom) + 1r
 .fountain-seg { display: flex; border: 1.5px solid var(--ink); border-radius: 2px; }
 .fountain-opt {
   flex: 1 1 0; min-width: 0;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
   min-height: 3rem; padding: 0.25rem 0.2rem;
   border-left: 1px solid var(--ink);
   cursor: pointer; text-align: center; line-height: 1.15;
@@ -1807,3 +1807,32 @@ body[data-route="welcome"] .slip { bottom: calc(env(safe-area-inset-bottom) + 1r
 .fountain-entry-text { line-height: var(--lh); }
 .fountain-entry-sums { display: block; font-size: 0.9375rem; line-height: 1.35rem; }
 .fountain-strike { min-height: 2.75rem; font-size: 1rem; }
+
+.fountain-opt-sub { font-size: 0.8125rem; line-height: 1.1; font-style: italic; opacity: 0.9; }
+.fountain-opt.is-on .fountain-opt-sub { font-weight: 400; }
+.is-dial .fountain-opt-main { font-family: var(--font-text); font-variant-numeric: lining-nums; font-weight: 600; font-size: 1.25rem; line-height: 1.15; }
+.is-replaced .fountain-opt { min-height: 3.5rem; }
+.is-replaced .fountain-opt-main { font-size: 0.9375rem; }
+.fountain-boost { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin: -0.15rem 0 calc(var(--lh) * 0.5); }
+.fountain-boost-label { font-variant-caps: all-small-caps; letter-spacing: 0.07em; font-weight: 600; font-size: 1.0625rem; }
+.fountain-step { min-width: 3rem; padding: 0; font-size: 1.5rem; font-variant-caps: normal; }
+.fountain-boost-count { min-width: 1.5rem; text-align: center; font-size: 1.375rem; font-weight: 600; }
+.fountain-boost-note { font-style: italic; color: var(--ink-3); font-size: 0.9375rem; }
+
+.fountain-gauge + .fountain-gauge { margin-top: calc(var(--lh) * 0.6); }
+.fountain-gauge-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.fountain-gauge-label { font-weight: 600; }
+.fountain-gauge-figure.is-low { color: var(--red); font-weight: 600; }
+.fountain-gauge-bar { height: 0.7rem; margin-top: 0.2rem; }
+.fountain-gauge-bar .fountain-bar-fill { fill: var(--green); }
+.fountain-gauge-bar.is-low .fountain-bar-fill { fill: var(--red); }
+.fountain-gauge-detail { margin-top: 0.2rem; }
+.fountain-new { min-height: 2.75rem; padding-left: 0; }
+
+.fountain-levels-note { margin-bottom: calc(var(--lh) * 0.4); }
+.fountain-grid { font-size: 0.9375rem; }
+.fountain-good { color: var(--green); font-weight: 600; font-style: normal; }
+.fountain-loss { color: var(--red); font-weight: 600; font-style: normal; }
+.fountain-set-head { margin-top: calc(var(--lh) * 0.5); font-variant-caps: all-small-caps; letter-spacing: 0.07em; font-weight: 600; font-size: 1.0625rem; color: var(--ink-2); }
+.fountain-set-group { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: calc(var(--lh) * 0.3); }
+.fountain-set-group legend { padding: 0; margin-bottom: 0.2rem; font-variant-caps: all-small-caps; letter-spacing: 0.07em; font-weight: 600; font-size: 1.0625rem; }

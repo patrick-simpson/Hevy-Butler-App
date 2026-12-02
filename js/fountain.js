@@ -1,10 +1,17 @@
 // THE FOUNTAIN ACCOUNT: how quickly the SodaStream Fountain pays for itself.
 //
-// Each drink is logged by its size, syrup strength and fizz level. From the
-// prices of a CO2 tank and a pack of syrup, the app works out how much syrup
-// and CO2 that drink used and what it cost. Each day you made drinks is then
-// set against what you'd have spent on Sam's Club Blooms that day; the
-// difference pays off the machine, and after that it's profit.
+// Every Fountain drink is built from 8 fl oz cycles: Small is one, Medium two,
+// Large three. Each pour is logged by its size, flavor dial (0-4, plus Boost
+// presses), fizz level and the store drink it replaced. Per 8 fl oz cycle:
+//   syrup = 0.1 fl oz per flavor step (dial 4 = 0.4 fl oz; each Boost +0.1)
+//   CO2   = a share of the cylinder set per fizz level (Light 0.833% = 120
+//           pours, the official ceiling; Medium and Strong are estimates)
+// so for a pour:
+//   co2Cost   = (co2Percent × cycles / 100) × cylinder refill price
+//   syrupCost = (syrupOz × cycles / bottle fl oz) × bottle price
+//   netSavings = replaced drink's store price − (co2Cost + syrupCost)
+// Net savings pay off the machine; after that, it's profit. Each pour also
+// draws down the CO2 cylinder and syrup bottle in use.
 //
 // The account lives on the phone first, so a tap never waits on the signal,
 // and is then copied to fountain.json in the private repo, so it survives a
@@ -18,119 +25,149 @@ import { dayKeyET } from "./time.js";
 
 export const PURCHASE = { name: "SodaStream Fountain", cost: 15900 };
 
-/** Starting prices. The owner can change them on the Fountain page. */
-export const DEFAULT_PRICES = {
-  co2_tank: 1399,       // cents for one CO2 tank
-  co2_liters: 28,       // liters of drink one tank fizzes at Medium (SodaStream: up to 120 × 8 oz)
-  syrup_pack: 1799,     // cents for a pack of syrup
-  syrup_bottles: 4,     // bottles in that pack
-  syrup_ml: 440,        // syrup in one bottle
-  syrup_liters: 7,      // liters of drink one bottle makes at Regular strength
-  bloom: 133,           // cents for one 12 oz Sam's Club Bloom
-  bloom_per_day: 1,     // Blooms you'd otherwise drink in a day
-  caffeine_bottle: 2856, // mg of caffeine in one bottle of syrup (SodaStream Energy: 119 mg × about 24 servings)
-  bloom_caffeine: 180,  // mg of caffeine in one Bloom can
+export const SIZES = [
+  { cycles: 1, name: "Small", oz: 8 },
+  { cycles: 2, name: "Medium", oz: 16 },
+  { cycles: 3, name: "Large", oz: 24 },
+];
+export const FLAVORS = [
+  { dial: 0, name: "No Flavor", note: "plain" },
+  { dial: 1, name: "Hint", note: "25%" },
+  { dial: 2, name: "Light", note: "50%" },
+  { dial: 3, name: "Medium", note: "75%" },
+  { dial: 4, name: "Classic", note: "100%" },
+];
+export const SYRUP_PER_STEP = 0.1;   // fl oz per flavor step (and per Boost press) per 8 fl oz cycle
+export const MAX_BOOST = 4;
+export const FIZZ = [
+  { id: "still", name: "Still" },
+  { id: "light", name: "Light" },
+  { id: "medium", name: "Medium" },
+  { id: "strong", name: "Strong" },
+];
+export const REPLACED = [
+  { id: "bloom", name: "Sam’s Club Bloom", size: "12 oz" },
+  { id: "monster", name: "Sam’s Club Monster", size: "16 oz" },
+  { id: "can", name: "Grocery single can", size: "12 oz" },
+];
+
+/** The owner's numbers. All editable under Settings on the Fountain page. */
+export const DEFAULT_SETTINGS = {
+  syrup_bottle_price: 450,   // cents ($17.99 for a 4-pack)
+  syrup_bottle_oz: 14.9,
+  cylinder_price: 1700,      // cents for a cylinder refill
+  co2_light: 0.833,          // % of a cylinder per 8 fl oz cycle (official: up to 120 glasses)
+  co2_medium: 1.25,          // estimated: 1.5 × Light
+  co2_strong: 1.667,         // estimated: 2 × Light
+  caffeine_bottle: 2856,     // mg in a bottle of energy syrup (119 mg × about 24 servings)
+  price_bloom: 133, caffeine_bloom: 180,
+  price_monster: 183, caffeine_monster: 160,
+  price_can: 256, caffeine_can: 180,
 };
 
 /** The FDA's rule of thumb for healthy adults. */
 export const CAFFEINE_DAY_LIMIT = 400;
 
-export const SIZES = [8, 16, 24];   // the Fountain's own cup sizes, in fl oz
-export const STRENGTHS = [
-  { id: "light", name: "Light", x: 0.75 },
-  { id: "regular", name: "Regular", x: 1 },
-  { id: "strong", name: "Strong", x: 1.25 },
-];
-export const FIZZ = [
-  { id: "still", name: "Still", x: 0 },
-  { id: "light", name: "Light", x: 0.6 },
-  { id: "medium", name: "Medium", x: 1 },
-  { id: "strong", name: "Strong", x: 1.4 },
-];
-const OZ_L = 0.0295735;
-const TBSP_ML = 14.787;
-
-export const strengthOf = (id) => STRENGTHS.find((s) => s.id === id) || STRENGTHS[1];
-export const fizzOf = (id) => FIZZ.find((f) => f.id === id) || FIZZ[2];
+export const sizeOf = (cycles) => SIZES.find((x) => x.cycles === cycles) || SIZES[1];
+export const flavorOf = (dial) => FLAVORS.find((x) => x.dial === dial) || FLAVORS[4];
+export const fizzOf = (id) => FIZZ.find((x) => x.id === id) || FIZZ[2];
+export const replacedOf = (id) => REPLACED.find((x) => x.id === id) || REPLACED[0];
+export const co2PercentFor = (fizzId, settings) => (fizzId === "still" ? 0 : { ...DEFAULT_SETTINGS, ...settings }[`co2_${fizzOf(fizzId).id}`]);
 
 export function money(cents) {
   return (Math.round(cents) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
-export function tbsp(ml) {
-  const t = ml / TBSP_ML;
-  return t < 0.95 ? `${Math.round(t * 3)} tsp` : `${(Math.round(t * 10) / 10).toString()} tbsp`;
-}
+export const floz = (n) => `${(Math.round(n * 100) / 100).toString()} fl oz`;
 
 // --------------------------------------------------------------- the math --
 
-/** What one drink uses and costs, at the given prices. */
-export function usage(oz, strengthId, fizzId, prices) {
-  const p = { ...DEFAULT_PRICES, ...(prices || {}) };
-  const liters = oz * OZ_L;
-  const syrupMl = liters * (p.syrup_ml / p.syrup_liters) * strengthOf(strengthId).x;
-  const syrupCost = (syrupMl / p.syrup_ml) * (p.syrup_pack / p.syrup_bottles);
-  const co2Share = (liters / p.co2_liters) * fizzOf(fizzId).x;   // fraction of a tank
-  const co2Cost = co2Share * p.co2_tank;
-  const caffeine = (syrupMl / p.syrup_ml) * p.caffeine_bottle;   // mg: the caffeine is in the syrup
-  return { oz, liters, syrupMl, syrupCost, co2Share, co2Cost, cost: syrupCost + co2Cost, caffeine };
+/** Everything one pour uses and costs, at the given settings. */
+export function pour({ cycles, flavor, boost = 0, fizz, replaced }, settings) {
+  const s = { ...DEFAULT_SETTINGS, ...(settings || {}) };
+  const size = sizeOf(cycles);
+  const steps = flavorOf(flavor).dial + Math.max(0, Math.min(MAX_BOOST, boost | 0));
+  const syrupOz = SYRUP_PER_STEP * steps * size.cycles;
+  const syrupCost = (syrupOz / s.syrup_bottle_oz) * s.syrup_bottle_price;
+  const co2Pct = co2PercentFor(fizz, s) * size.cycles;
+  const co2Cost = (co2Pct / 100) * s.cylinder_price;
+  const r = replacedOf(replaced);
+  const storePrice = s[`price_${r.id}`];
+  const cost = co2Cost + syrupCost;
+  return {
+    oz: size.oz,
+    syrupOz,
+    syrupCost,
+    co2Pct,
+    co2Cost,
+    cost,
+    storePrice,
+    saved: storePrice - cost,
+    caffeine: (syrupOz / s.syrup_bottle_oz) * s.caffeine_bottle,
+    storeCaffeine: s[`caffeine_${r.id}`],
+  };
 }
-
-export const bloomDay = (prices) => {
-  const p = { ...DEFAULT_PRICES, ...(prices || {}) };
-  return p.bloom * p.bloom_per_day;
-};
 
 // ---------------------------------------------------------------- the file --
 
 export function emptyDoc() {
-  return { version: 2, purchase: { ...PURCHASE }, prices: { ...DEFAULT_PRICES }, prices_at: null, entries: [], removed: [], reset_at: null };
+  return {
+    version: 3, purchase: { ...PURCHASE },
+    settings: { ...DEFAULT_SETTINGS }, settings_at: null,
+    entries: [], removed: [], reset_at: null,
+    co2_since: null, syrup_since: null,   // when the cylinder / bottle in use went in
+  };
 }
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-function cleanPrices(p) {
-  const out = { ...DEFAULT_PRICES };
-  if (!p || typeof p !== "object") return out;
-  for (const k of Object.keys(DEFAULT_PRICES)) {
-    const v = num(p[k]);
-    if (v !== null && v > 0) out[k] = v;
+function cleanSettings(x) {
+  const out = { ...DEFAULT_SETTINGS };
+  if (!x || typeof x !== "object") return out;
+  for (const k of Object.keys(DEFAULT_SETTINGS)) {
+    const v = num(x[k]);
+    if (v !== null && v >= 0 && !(v === 0 && /price|oz/.test(k))) out[k] = v;
   }
   return out;
 }
 
 function cleanEntry(e) {
-  if (!e || typeof e !== "object" || !e.id || !e.at || !(num(e.oz) > 0)) return null;
+  // Pours from earlier versions (no flavor dial) are no longer read.
+  if (!e || typeof e !== "object" || !e.id || !e.at || num(e.flavor) === null || !num(e.cycles)) return null;
   if (Number.isNaN(Date.parse(e.at))) return null;
-  const strength = strengthOf(e.strength).id;
-  const fizz = fizzOf(e.fizz).id;
-  const fallback = usage(e.oz, strength, fizz, DEFAULT_PRICES);
+  const base = { cycles: sizeOf(e.cycles).cycles, flavor: flavorOf(e.flavor).dial, boost: Math.max(0, Math.min(MAX_BOOST, num(e.boost) || 0)), fizz: fizzOf(e.fizz).id, replaced: replacedOf(e.replaced).id };
+  const fb = pour(base, DEFAULT_SETTINGS);
   const pick = (v, d) => (num(v) !== null && v >= 0 ? v : d);
   return {
     id: String(e.id),
     at: String(e.at),
-    oz: e.oz,
-    strength,
-    fizz,
-    syrup_ml: pick(e.syrup_ml, fallback.syrupMl),
-    co2_share: pick(e.co2_share, fallback.co2Share),
-    syrup_cost: pick(e.syrup_cost, fallback.syrupCost),
-    co2_cost: pick(e.co2_cost, fallback.co2Cost),
-    caffeine_mg: pick(e.caffeine_mg, (pick(e.syrup_ml, fallback.syrupMl) / DEFAULT_PRICES.syrup_ml) * DEFAULT_PRICES.caffeine_bottle),
-    bloom_day: pick(e.bloom_day, bloomDay(DEFAULT_PRICES)),
+    ...base,
+    store_price: pick(e.store_price, fb.storePrice),
+    syrup_oz: pick(e.syrup_oz, fb.syrupOz),
+    syrup_cost: pick(e.syrup_cost, fb.syrupCost),
+    co2_pct: pick(e.co2_pct, fb.co2Pct),
+    co2_cost: pick(e.co2_cost, fb.co2Cost),
+    caffeine_mg: pick(e.caffeine_mg, fb.caffeine),
+    store_caffeine: pick(e.store_caffeine, fb.storeCaffeine),
   };
 }
+
+const isoOrNull = (v) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null);
 
 export function normalize(doc) {
   const out = emptyDoc();
   if (!doc || typeof doc !== "object") return out;
   if (doc.purchase && num(doc.purchase.cost) !== null) out.purchase = { name: String(doc.purchase.name || PURCHASE.name), cost: Math.round(doc.purchase.cost) };
-  out.prices = cleanPrices(doc.prices);
-  out.prices_at = typeof doc.prices_at === "string" ? doc.prices_at : null;
-  out.reset_at = typeof doc.reset_at === "string" ? doc.reset_at : null;
+  if (doc.version === 3) {
+    out.settings = cleanSettings(doc.settings);
+    out.settings_at = isoOrNull(doc.settings_at);
+  }
+  out.reset_at = isoOrNull(doc.reset_at);
+  out.co2_since = isoOrNull(doc.co2_since);
+  out.syrup_since = isoOrNull(doc.syrup_since);
   out.removed = Array.isArray(doc.removed) ? [...new Set(doc.removed.map(String))] : [];
   const seen = new Set();
   for (const raw of Array.isArray(doc.entries) ? doc.entries : []) {
-    const e = cleanEntry(raw);   // entries from the first version (button taps) have no size and are dropped
+    const e = cleanEntry(raw);
     if (!e || seen.has(e.id)) continue;
     seen.add(e.id);
     out.entries.push(e);
@@ -156,11 +193,13 @@ export function merge(a, b) {
   const y = normalize(b);
   const out = emptyDoc();
   out.purchase = x.purchase;
-  const newer = later(x.prices_at, y.prices_at);
-  const pricesFrom = newer && newer === y.prices_at && newer !== x.prices_at ? y : x;
-  out.prices = { ...pricesFrom.prices };
-  out.prices_at = pricesFrom.prices_at;
+  const newer = later(x.settings_at, y.settings_at);
+  const from = newer && newer === y.settings_at && newer !== x.settings_at ? y : x;
+  out.settings = { ...from.settings };
+  out.settings_at = from.settings_at;
   out.reset_at = later(x.reset_at, y.reset_at);
+  out.co2_since = later(x.co2_since, y.co2_since);
+  out.syrup_since = later(x.syrup_since, y.syrup_since);
   out.removed = [...new Set([...x.removed, ...y.removed])];
   const byId = new Map();
   for (const e of [...y.entries, ...x.entries]) byId.set(e.id, e);
@@ -177,59 +216,78 @@ export function summarize(doc, now = new Date()) {
   const cost = d.purchase.cost;
   const days = [];
   const byKey = new Map();
-  const t = { oz: 0, syrupMl: 0, co2Share: 0, syrupCost: 0, co2Cost: 0, caffeine: 0 };
+  const t = { oz: 0, syrupOz: 0, co2Pct: 0, syrupCost: 0, co2Cost: 0, store: 0, caffeine: 0 };
   const bySize = {};
+  const byReplaced = {};
+  let saved = 0;
+  let paidOffAt = null;
+  const co2Since = d.co2_since ? Date.parse(d.co2_since) : 0;
+  const syrupSince = d.syrup_since ? Date.parse(d.syrup_since) : 0;
+  let co2Used = 0;
+  let syrupUsed = 0;
   for (const e of d.entries) {
+    const net = e.store_price - e.syrup_cost - e.co2_cost;
     const key = dayKeyET(new Date(e.at));
     let day = byKey.get(key);
     if (!day) {
-      day = { key, at: e.at, entries: [], cost: 0, bloom: 0, saved: 0, caffeine: 0 };
+      day = { key, at: e.at, entries: [], cost: 0, store: 0, saved: 0, caffeine: 0 };
       byKey.set(key, day);
       days.push(day);
     }
     day.entries.push(e);
     day.cost += e.syrup_cost + e.co2_cost;
-    day.bloom = Math.max(day.bloom, e.bloom_day);
+    day.store += e.store_price;
+    day.saved += net;
     day.caffeine += e.caffeine_mg;
-    t.caffeine += e.caffeine_mg;
-    t.oz += e.oz;
-    t.syrupMl += e.syrup_ml;
-    t.co2Share += e.co2_share;
+    t.oz += sizeOf(e.cycles).oz;
+    t.syrupOz += e.syrup_oz;
+    t.co2Pct += e.co2_pct;
     t.syrupCost += e.syrup_cost;
     t.co2Cost += e.co2_cost;
-    bySize[e.oz] = (bySize[e.oz] || 0) + 1;
+    t.store += e.store_price;
+    t.caffeine += e.caffeine_mg;
+    bySize[e.cycles] = (bySize[e.cycles] || 0) + 1;
+    byReplaced[e.replaced] = (byReplaced[e.replaced] || 0) + 1;
+    saved += net;
+    if (!paidOffAt && saved >= cost) paidOffAt = e.at;
+    const at = Date.parse(e.at);
+    if (at > co2Since) co2Used += e.co2_pct;
+    if (at > syrupSince) syrupUsed += e.syrup_oz;
   }
-  let saved = 0;
-  let bloomTotal = 0;
-  let paidOffDay = null;
-  for (const day of days) {
-    day.saved = day.bloom - day.cost;
-    saved += day.saved;
-    bloomTotal += day.bloom;
-    if (!paidOffDay && saved >= cost) paidOffDay = day;
-  }
+  const count = d.entries.length;
   const remaining = Math.max(0, cost - saved);
-  const perDay = days.length ? saved / days.length : null;
-  const today = byKey.get(dayKeyET(now)) || null;
+  const perPour = count ? saved / count : null;
+  const poursLeft = remaining > 0 && perPour > 0 ? Math.ceil(remaining / perPour) : null;
+  const poursPerDay = days.length ? count / days.length : null;
+  const s = d.settings;
+  const last = d.entries[d.entries.length - 1] || null;
   return {
     cost,
-    prices: d.prices,
-    count: d.entries.length,
+    settings: s,
+    count,
     days,
     dayCount: days.length,
-    today,
+    today: byKey.get(dayKeyET(now)) || null,
     totals: t,
     bySize,
+    byReplaced,
     spent: t.syrupCost + t.co2Cost,
-    bloomTotal,
     saved,
     remaining,
     profit: Math.max(0, saved - cost),
     paidOff: saved >= cost,
-    paidOffAt: paidOffDay ? paidOffDay.entries[paidOffDay.entries.length - 1].at : null,
+    paidOffAt,
     percent: cost > 0 ? Math.min(100, Math.max(0, (saved / cost) * 100)) : 100,
-    perDay,
-    daysLeft: remaining > 0 && perDay > 0 ? Math.ceil(remaining / perDay) : null,
+    perPour,
+    poursLeft,
+    daysLeft: poursLeft && poursPerDay ? Math.ceil(poursLeft / poursPerDay) : null,
+    supplies: {
+      co2Left: 100 - co2Used,                    // % of the cylinder in use
+      co2Since: d.co2_since,
+      syrupLeft: s.syrup_bottle_oz - syrupUsed,  // fl oz in the bottle in use
+      syrupSince: d.syrup_since,
+      last,
+    },
     entries: d.entries,
   };
 }
@@ -365,22 +423,30 @@ function newId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Logs one drink, costed at today's prices (so a later price change never rewrites history). */
-export function logDrink(oz, strengthId, fizzId) {
-  if (!(oz > 0)) return null;
-  const prices = fState.doc.prices;
-  const u = usage(oz, strengthId, fizzId, prices);
-  // Never two entries in the same millisecond, so "the last one" is always clear.
+function nextStamp() {
+  // Never two events in the same millisecond, so "the last one" is always clear.
   const last = fState.doc.entries[fState.doc.entries.length - 1];
-  const at = new Date(Math.max(Date.now(), last ? Date.parse(last.at) + 1 : 0)).toISOString();
+  return new Date(Math.max(Date.now(), last ? Date.parse(last.at) + 1 : 0)).toISOString();
+}
+
+/** Logs one pour, costed at today's settings (so a later change never rewrites history). */
+export function logPour(choice) {
+  const p = pour(choice, fState.doc.settings);
   const entry = {
-    id: newId(), at, oz,
-    strength: strengthOf(strengthId).id,
-    fizz: fizzOf(fizzId).id,
-    syrup_ml: u.syrupMl, co2_share: u.co2Share,
-    syrup_cost: u.syrupCost, co2_cost: u.co2Cost,
-    caffeine_mg: u.caffeine,
-    bloom_day: bloomDay(prices),
+    id: newId(),
+    at: nextStamp(),
+    cycles: sizeOf(choice.cycles).cycles,
+    flavor: flavorOf(choice.flavor).dial,
+    boost: Math.max(0, Math.min(MAX_BOOST, choice.boost | 0)),
+    fizz: fizzOf(choice.fizz).id,
+    replaced: replacedOf(choice.replaced).id,
+    store_price: p.storePrice,
+    syrup_oz: p.syrupOz,
+    syrup_cost: p.syrupCost,
+    co2_pct: p.co2Pct,
+    co2_cost: p.co2Cost,
+    caffeine_mg: p.caffeine,
+    store_caffeine: p.storeCaffeine,
   };
   change((doc) => { doc.entries.push(entry); });
   buzz(12);
@@ -399,13 +465,18 @@ export function undoLast() {
   return e ? removeEntry(e.id) : null;
 }
 
-/** New prices apply to drinks logged from now on. */
-export function setPrices(prices) {
-  change((doc) => { doc.prices = cleanPrices({ ...doc.prices, ...prices }); doc.prices_at = new Date().toISOString(); });
+/** A fresh CO2 cylinder or syrup bottle went in: its gauge starts full from now. */
+export function newSupply(which) {
+  const at = nextStamp();
+  change((doc) => { if (which === "co2") doc.co2_since = at; else doc.syrup_since = at; });
+}
+
+/** New settings apply to pours logged from now on. */
+export function setSettings(next) {
+  change((doc) => { doc.settings = cleanSettings({ ...doc.settings, ...next }); doc.settings_at = new Date().toISOString(); });
 }
 
 export function resetAll() {
-  const last = fState.doc.entries[fState.doc.entries.length - 1];
-  const at = new Date(Math.max(Date.now(), last ? Date.parse(last.at) : 0)).toISOString();
+  const at = nextStamp();
   change((doc) => { doc.entries = []; doc.removed = []; doc.reset_at = at; });
 }
