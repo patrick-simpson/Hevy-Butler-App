@@ -51,8 +51,8 @@ Open it here: **https://patrick-simpson.github.io/Hevy-Butler-App/**
   and a button to make him rehearse on your latest workout (nothing in Hevy changes),
   and a link to the monthly accounts.
 - **Fountain**: how quickly the SodaStream Fountain ($159) pays for itself.
-  Log each drink by size, syrup strength and fizz; it works out the syrup and
-  CO2 used and the cost from your prices, and each day with drinks saves what a
+  Log each drink by size, syrup strength and fizz; it works out the syrup,
+  CO2 and caffeine of each drink and the cost from your prices, and each day with drinks saves what a
   Sam's Club Bloom would have cost, less the drinks. It counts down to $0.00,
   then says **PAID OFF!** and counts the profit, with today's saving, what each
   setting uses, the totals and every drink (**Undo last**, **Delete**, **Reset

@@ -4,7 +4,7 @@
 import { h, s } from "../dom.js";
 import { toDate, clockET, longDayET } from "../time.js";
 import {
-  SIZES, STRENGTHS, FIZZ, DEFAULT_PRICES, strengthOf, fizzOf, money, tbsp, usage, bloomDay,
+  SIZES, STRENGTHS, FIZZ, DEFAULT_PRICES, CAFFEINE_DAY_LIMIT, strengthOf, fizzOf, money, tbsp, usage, bloomDay,
   summarize, fState, loadFountain, retryFountain, logDrink, undoLast, removeEntry, setPrices, resetAll,
 } from "../fountain.js";
 
@@ -42,6 +42,7 @@ const pct = (share) => {
   return `${p < 10 ? p.toFixed(1) : Math.round(p)}%`;
 };
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+const mg = (n) => `${Math.round(n)} mg`;
 
 export function renderFountain(ctx) {
   // GitHub's copy is fetched when the page opens (and at most every 30 seconds after).
@@ -132,7 +133,8 @@ function previewText() {
   if (!oz) return "Type how many ounces you poured.";
   const u = usage(oz, choice.strength, choice.fizz, fState.doc.prices);
   const co2 = choice.fizz === "still" ? "no CO2" : `${pct(u.co2Share)} of a CO2 tank (${money(u.co2Cost)})`;
-  return `Uses ${Math.round(u.syrupMl)} mL of syrup, about ${tbsp(u.syrupMl)} (${money(u.syrupCost)}), and ${co2}. This drink costs ${money(u.cost)}.`;
+  const p = fState.doc.prices;
+  return `Uses ${Math.round(u.syrupMl)} mL of syrup, about ${tbsp(u.syrupMl)} (${money(u.syrupCost)}), and ${co2}. This drink costs ${money(u.cost)} and has about ${mg(u.caffeine)} of caffeine (a Bloom can has ${mg(p.bloom_caffeine)}).`;
 }
 
 function logForm(ctx, sum) {
@@ -211,7 +213,10 @@ function today(sum) {
       ? h("dl", { class: "fountain-table" },
         row(`${plural(t.entries.length, "drink")} made cost`, money(t.cost)),
         row(bloomLine, money(t.bloom)),
-        row(t.saved >= 0 ? "Saved today" : "Cost more than the Blooms today", money(Math.abs(t.saved)), t.saved >= 0 ? "is-total is-good" : "is-total"))
+        row(t.saved >= 0 ? "Saved today" : "Cost more than the Blooms today", money(Math.abs(t.saved)), t.saved >= 0 ? "is-total is-good" : "is-total"),
+        row("Caffeine today", mg(t.caffeine), "is-gap"),
+        row(`${plural(sum.prices.bloom_per_day, "Bloom")} would have had`, mg(sum.prices.bloom_caffeine * sum.prices.bloom_per_day)),
+        row(t.caffeine > CAFFEINE_DAY_LIMIT ? `Over the ${CAFFEINE_DAY_LIMIT} mg a day guideline by` : `Left of the ${CAFFEINE_DAY_LIMIT} mg a day guideline`, mg(Math.abs(CAFFEINE_DAY_LIMIT - t.caffeine)), t.caffeine > CAFFEINE_DAY_LIMIT ? "is-over" : null))
       : h("p", { class: "meta" }, `No drinks logged today. Today counts toward the machine once you log one: it saves what ${bloomLine.replace(" would cost", "")} would have cost, less what your drinks cost.`));
 }
 
@@ -225,10 +230,10 @@ function levels(sum) {
     h("h2", { class: "section-label" }, `What each setting uses, for ${oz} oz`),
     h("table", { class: "fountain-grid" },
       h("caption", null, "Syrup"),
-      h("thead", null, h("tr", null, h("th", { scope: "col" }, "Strength"), h("th", { scope: "col" }, "Syrup"), h("th", { scope: "col" }, "Cost"))),
+      h("thead", null, h("tr", null, h("th", { scope: "col" }, "Strength"), h("th", { scope: "col" }, "Syrup"), h("th", { scope: "col" }, "Caffeine"), h("th", { scope: "col" }, "Cost"))),
       h("tbody", null, rows(STRENGTHS, choice.strength, (x) => {
         const u = usage(oz, x.id, "still", p);
-        return [h("th", { scope: "row" }, x.name), h("td", { class: "num" }, `${Math.round(u.syrupMl)} mL · ${tbsp(u.syrupMl)}`), h("td", { class: "num" }, money(u.syrupCost))];
+        return [h("th", { scope: "row" }, x.name), h("td", { class: "num" }, `${Math.round(u.syrupMl)} mL · ${tbsp(u.syrupMl)}`), h("td", { class: "num" }, mg(u.caffeine)), h("td", { class: "num" }, money(u.syrupCost))];
       }))),
     h("table", { class: "fountain-grid" },
       h("caption", null, "CO2"),
@@ -238,7 +243,7 @@ function levels(sum) {
         return [h("th", { scope: "row" }, x.name), h("td", { class: "num" }, x.id === "still" ? "none" : pct(u.co2Share)), h("td", { class: "num" }, money(u.co2Cost))];
       }))),
     h("p", { class: "marginal" },
-      `A bottle of syrup (${p.syrup_ml} mL, ${money(p.syrup_pack / p.syrup_bottles)}) makes about ${p.syrup_liters} L at Regular; Light uses a quarter less, Strong a quarter more. A CO2 tank (${money(p.co2_tank)}) fizzes about ${p.co2_liters} L at Medium; Light uses 60% of that, Strong 140%. These are estimates: change them under “Your prices” if your bottles go further or less far.`));
+      `A bottle of syrup (${p.syrup_ml} mL, ${money(p.syrup_pack / p.syrup_bottles)}) makes about ${p.syrup_liters} L at Regular; Light uses a quarter less, Strong a quarter more. A CO2 tank (${money(p.co2_tank)}) fizzes about ${p.co2_liters} L at Medium; Light uses 60% of that, Strong 140%. Caffeine comes with the syrup: about ${p.caffeine_bottle} mg a bottle (fizz doesn’t change it). These are estimates: change them under “Your numbers” if your bottles go further or less far.`));
 }
 
 // -------------------------------------------------------------- figures --
@@ -256,6 +261,8 @@ function figures(sum) {
       row("Ounces poured", `${Math.round(t.oz)} oz`),
       row("Syrup used", `${Math.round(t.syrupMl)} mL · ${(t.syrupMl / sum.prices.syrup_ml).toFixed(1)} bottles`, "is-gap"),
       row("CO2 used", `${(t.co2Share).toFixed(2)} tanks`),
+      row("Caffeine, all told", mg(t.caffeine)),
+      sum.dayCount ? row("Average caffeine per day", mg(t.caffeine / sum.dayCount)) : null,
       row("Spent on syrup", money(t.syrupCost)),
       row("Spent on CO2", money(t.co2Cost)),
       row("Total spent on supplies", money(sum.spent), "is-total"),
@@ -286,7 +293,7 @@ function history(ctx, sum) {
       h("h3", { class: "day-head fountain-day-head" },
         h("span", null, d ? longDayET(d) : "Undated"),
         h("span", { class: ["fountain-day-saved", "num", day.saved < 0 && "is-loss"] },
-          day.saved >= 0 ? `saved ${money(day.saved)}` : `${money(-day.saved)} over`)),
+          `${day.saved >= 0 ? `saved ${money(day.saved)}` : `${money(-day.saved)} over`} · ${mg(day.caffeine)}`)),
       list);
   }
   if (days.length > DAYS_SHOWN) {
@@ -311,7 +318,7 @@ function item(ctx, e) {
       h("p", { class: "fountain-entry-text" },
         h("span", { class: "kind-label" }, `${e.oz} oz`),
         h("span", { class: "kind-note" }, ` · ${strengthOf(e.strength).name} syrup · ${fizzOf(e.fizz).name} fizz`),
-        h("span", { class: "fountain-entry-sums meta" }, `${Math.round(e.syrup_ml)} mL syrup, ${co2} · ${money(e.syrup_cost + e.co2_cost)}`)),
+        h("span", { class: "fountain-entry-sums meta" }, `${Math.round(e.syrup_ml)} mL syrup, ${co2}, ${mg(e.caffeine_mg)} caffeine · ${money(e.syrup_cost + e.co2_cost)}`)),
       h("button", {
         type: "button",
         class: "btn btn-quiet fountain-strike",
@@ -336,19 +343,21 @@ const PRICE_FIELDS = [
   { key: "syrup_liters", label: "Liters one bottle makes (at Regular)", step: "0.1" },
   { key: "bloom", label: "Price of a Sam’s Club Bloom", money: true },
   { key: "bloom_per_day", label: "Blooms you’d drink a day", step: "1" },
+  { key: "caffeine_bottle", label: "Caffeine in a syrup bottle (mg)", step: "1" },
+  { key: "bloom_caffeine", label: "Caffeine in a Bloom can (mg)", step: "1" },
 ];
 
 function pricesSection(ctx, sum) {
   const p = sum.prices;
   const section = h("section", { class: "section fountain-prices" },
-    h("h2", { class: "section-label" }, "Your prices"));
+    h("h2", { class: "section-label" }, "Your numbers"));
   if (!editingPrices) {
     const row = (label, value) => h("div", { class: "fountain-row" }, h("dt", null, label), h("dd", { class: "num" }, value));
     section.append(
       h("dl", { class: "fountain-table" },
         PRICE_FIELDS.map((f) => row(f.label, f.money ? money(p[f.key]) : String(p[f.key])))),
       h("div", { class: "actions" },
-        h("button", { id: "fountain-edit-prices", type: "button", class: "btn", onClick: () => { editingPrices = true; ctx.render(); } }, "Change prices")));
+        h("button", { id: "fountain-edit-prices", type: "button", class: "btn", onClick: () => { editingPrices = true; ctx.render(); } }, "Change numbers")));
     return section;
   }
   const inputs = {};
@@ -364,7 +373,7 @@ function pricesSection(ctx, sum) {
       }
       editingPrices = false;
       setPrices(next);
-      ctx.slip("Prices saved. They count for drinks logged from now on.");
+      ctx.slip("Saved. The new numbers count for drinks logged from now on.");
     },
   },
   PRICE_FIELDS.map((f) => {
@@ -375,9 +384,9 @@ function pricesSection(ctx, sum) {
     });
     return h("label", { class: "fountain-price", for: id }, h("span", null, f.label), inputs[f.key]);
   }),
-  h("p", { class: "marginal" }, "New prices count for drinks logged from now on; drinks already logged keep the prices of their day."),
+  h("p", { class: "marginal" }, "New numbers count for drinks logged from now on; drinks already logged keep the figures of their day."),
   h("div", { class: "actions" },
-    h("button", { type: "submit", class: "btn btn-primary" }, "Save prices"),
+    h("button", { type: "submit", class: "btn btn-primary" }, "Save numbers"),
     h("button", { type: "button", class: "btn btn-quiet", onClick: () => { editingPrices = false; ctx.render(); } }, "Cancel"),
     h("button", {
       type: "button", class: "btn btn-quiet",
@@ -394,7 +403,7 @@ function pricesSection(ctx, sum) {
 function housekeeping(ctx, sum) {
   return h("section", { class: "section fountain-house" },
     h("h2", { class: "section-label" }, "Housekeeping"),
-    h("p", { class: "meta" }, "Starts the account again from the full price. Every drink logged is wiped, here and on GitHub. Your prices are kept."),
+    h("p", { class: "meta" }, "Starts the account again from the full price. Every drink logged is wiped, here and on GitHub. Your numbers are kept."),
     h("div", { class: "actions" },
       h("button", {
         id: "fountain-reset",

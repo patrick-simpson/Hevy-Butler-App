@@ -29,7 +29,7 @@
    ========================================================================== */
 
 :root {
-  --ledger-build: "ledger-v9";   /* must match sw.js VERSION; see tools/bump_version.py */
+  --ledger-build: "ledger-v10";   /* must match sw.js VERSION; see tools/bump_version.py */
   --paper: #F4EEE1;
   --paper-light: #FBF8F1;     /* memos, inputs: a fresher sheet */
   --paper-deep: #E9DFC9;      /* section tabs not in use */
@@ -1796,6 +1796,7 @@ body[data-route="welcome"] .slip { bottom: calc(env(safe-area-inset-bottom) + 1r
 .fountain-row.is-total { border-bottom: 1px solid var(--ink); font-weight: 600; }
 .fountain-row.is-gap { margin-top: calc(var(--lh) * 0.5); }
 .fountain-row.is-good dd { color: var(--green); font-weight: 600; }
+.fountain-row.is-over dd { color: var(--red); font-weight: 600; }
 
 .fountain-history .day-head { margin-left: calc(-1 * (var(--margin) + var(--gap))); margin-top: calc(var(--lh) * 0.5); }
 .fountain-day-list > .fountain-entry { padding: calc(var(--lh) * 0.35) 0; border-bottom: 1px solid var(--rule); }

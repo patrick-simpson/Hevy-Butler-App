@@ -28,7 +28,12 @@ export const DEFAULT_PRICES = {
   syrup_liters: 7,      // liters of drink one bottle makes at Regular strength
   bloom: 133,           // cents for one 12 oz Sam's Club Bloom
   bloom_per_day: 1,     // Blooms you'd otherwise drink in a day
+  caffeine_bottle: 2856, // mg of caffeine in one bottle of syrup (SodaStream Energy: 119 mg × about 24 servings)
+  bloom_caffeine: 180,  // mg of caffeine in one Bloom can
 };
+
+/** The FDA's rule of thumb for healthy adults. */
+export const CAFFEINE_DAY_LIMIT = 400;
 
 export const SIZES = [8, 16, 24];   // the Fountain's own cup sizes, in fl oz
 export const STRENGTHS = [
@@ -66,7 +71,8 @@ export function usage(oz, strengthId, fizzId, prices) {
   const syrupCost = (syrupMl / p.syrup_ml) * (p.syrup_pack / p.syrup_bottles);
   const co2Share = (liters / p.co2_liters) * fizzOf(fizzId).x;   // fraction of a tank
   const co2Cost = co2Share * p.co2_tank;
-  return { oz, liters, syrupMl, syrupCost, co2Share, co2Cost, cost: syrupCost + co2Cost };
+  const caffeine = (syrupMl / p.syrup_ml) * p.caffeine_bottle;   // mg: the caffeine is in the syrup
+  return { oz, liters, syrupMl, syrupCost, co2Share, co2Cost, cost: syrupCost + co2Cost, caffeine };
 }
 
 export const bloomDay = (prices) => {
@@ -109,6 +115,7 @@ function cleanEntry(e) {
     co2_share: pick(e.co2_share, fallback.co2Share),
     syrup_cost: pick(e.syrup_cost, fallback.syrupCost),
     co2_cost: pick(e.co2_cost, fallback.co2Cost),
+    caffeine_mg: pick(e.caffeine_mg, (pick(e.syrup_ml, fallback.syrupMl) / DEFAULT_PRICES.syrup_ml) * DEFAULT_PRICES.caffeine_bottle),
     bloom_day: pick(e.bloom_day, bloomDay(DEFAULT_PRICES)),
   };
 }
@@ -170,19 +177,21 @@ export function summarize(doc, now = new Date()) {
   const cost = d.purchase.cost;
   const days = [];
   const byKey = new Map();
-  const t = { oz: 0, syrupMl: 0, co2Share: 0, syrupCost: 0, co2Cost: 0 };
+  const t = { oz: 0, syrupMl: 0, co2Share: 0, syrupCost: 0, co2Cost: 0, caffeine: 0 };
   const bySize = {};
   for (const e of d.entries) {
     const key = dayKeyET(new Date(e.at));
     let day = byKey.get(key);
     if (!day) {
-      day = { key, at: e.at, entries: [], cost: 0, bloom: 0, saved: 0 };
+      day = { key, at: e.at, entries: [], cost: 0, bloom: 0, saved: 0, caffeine: 0 };
       byKey.set(key, day);
       days.push(day);
     }
     day.entries.push(e);
     day.cost += e.syrup_cost + e.co2_cost;
     day.bloom = Math.max(day.bloom, e.bloom_day);
+    day.caffeine += e.caffeine_mg;
+    t.caffeine += e.caffeine_mg;
     t.oz += e.oz;
     t.syrupMl += e.syrup_ml;
     t.co2Share += e.co2_share;
@@ -370,6 +379,7 @@ export function logDrink(oz, strengthId, fizzId) {
     fizz: fizzOf(fizzId).id,
     syrup_ml: u.syrupMl, co2_share: u.co2Share,
     syrup_cost: u.syrupCost, co2_cost: u.co2Cost,
+    caffeine_mg: u.caffeine,
     bloom_day: bloomDay(prices),
   };
   change((doc) => { doc.entries.push(entry); });
