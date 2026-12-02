@@ -46,17 +46,18 @@ export function renderFountain(ctx) {
   else retryFountain();
 
   const sum = summarize(fState.doc);
+  const t = ctx.title;
   return h("div", { class: "page fountain" },
     h("header", { class: "page-head" },
       h("p", { class: "eyebrow" }, "Section VI"),
       h("h1", { class: "display" }, "The fountain account"),
       h("p", { class: "lede" },
-        `A SodaStream Fountain, bought for ${money(sum.cost)}. Every pour made at home instead of bought in a can pays a little of it back.`)),
-    hero(sum),
+        `A SodaStream Fountain, acquired for ${money(sum.cost)}. Every glass drawn at home rather than bought in a can goes toward its keep, ${t}, and I keep the reckoning.`)),
+    hero(sum, t),
     logForm(ctx, sum),
     supplies(ctx, sum),
-    today(sum),
-    levels(sum),
+    today(sum, t),
+    levels(sum, t),
     figures(sum),
     history(ctx, sum),
     settingsSection(ctx, sum),
@@ -65,7 +66,7 @@ export function renderFountain(ctx) {
 
 // ----------------------------------------------------------------- hero --
 
-function hero(sum) {
+function hero(sum, t) {
   const bar = s("svg", { class: "fountain-bar", viewBox: "0 0 100 6", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" },
     s("rect", { class: "fountain-bar-track", x: 0, y: 0, width: 100, height: 6 }),
     s("rect", { class: "fountain-bar-fill", x: 0, y: 0, width: sum.percent.toFixed(2), height: 6 }));
@@ -77,30 +78,30 @@ function hero(sum) {
     return h("section", { class: "fountain-hero is-paid", "aria-label": "Where the account stands" },
       h("p", { class: "fountain-status" }, "PAID OFF!"),
       h("p", { class: "fountain-figure num" }, money(sum.profit)),
-      h("p", { class: "fountain-caption" }, "clear profit so far, beyond the machine’s price"),
+      h("p", { class: "fountain-caption" }, `The fountain has paid for itself, ${t}. This is clear profit since.`),
       progress("Paid off"),
       h("p", { class: "fountain-under" },
-        `100% paid off${when ? ` on ${longDayET(when)}` : ""}. ${money(sum.saved)} saved in all.`));
+        `Settled in full${when ? ` on ${longDayET(when)}` : ""}. ${money(sum.saved)} saved in all, and counting.`));
   }
 
   let estimate;
   if (sum.count && sum.perPour > 0) {
-    estimate = `About ${plural(sum.poursLeft, "more pour")} to go, at your average of ${money(sum.perPour)} saved a pour${sum.daysLeft ? ` (about ${plural(sum.daysLeft, "day")} at your pace)` : ""}.`;
+    estimate = `At your average of ${money(sum.perPour)} a glass, some ${plural(sum.poursLeft, "more glass", "more glasses")} should settle it${sum.daysLeft ? `: about ${plural(sum.daysLeft, "day")} at your present pace` : ""}.`;
   } else if (sum.count) {
-    estimate = "So far your pours have cost more than the drinks they replaced, so there’s no end date yet.";
+    estimate = `Thus far the glasses have cost more than the cans they replaced, ${t}, so I cannot yet name the day.`;
   } else {
     const p = pour({ cycles: 2, flavor: 4, boost: 0, fizz: "medium", replaced: "bloom" }, sum.settings);
     estimate = p.saved > 0
-      ? `Nothing logged yet. A Medium pour on Classic at Medium fizz, instead of a Bloom, saves ${money(p.saved)}: about ${plural(Math.ceil(sum.remaining / p.saved), "pour")} to break even.`
-      : "Nothing logged yet.";
+      ? `Nothing entered yet, ${t}. A Medium glass on Classic at Medium fizz, in place of a Bloom, puts ${money(p.saved)} toward it: some ${Math.ceil(sum.remaining / p.saved)} such glasses would settle the account.`
+      : `Nothing entered yet, ${t}.`;
   }
   return h("section", { class: "fountain-hero", "aria-label": "Where the account stands" },
-    h("p", { class: "fountain-status" }, "Left to break even"),
+    h("p", { class: "fountain-status" }, "Outstanding on the fountain"),
     h("p", { class: "fountain-figure num" }, money(sum.remaining)),
     progress("Paid off so far"),
     h("p", { class: "fountain-under" },
       h("strong", { class: "num" }, `${whole}% paid off`),
-      ` · ${money(Math.max(0, sum.saved))} of ${money(sum.cost)} saved.`),
+      ` · ${money(Math.max(0, sum.saved))} of ${money(sum.cost)} recovered.`),
     h("p", { class: "fountain-under meta" }, estimate));
 }
 
@@ -126,22 +127,23 @@ function choiceGroup(name, legend, options, current, onPick, cls) {
 function describe(e) {
   const size = sizeOf(e.cycles);
   const flavor = e.flavor === 0 && !e.boost ? "no flavor" : `${flavorOf(e.flavor).name}${e.boost ? ` + ${e.boost} Boost` : ""}`;
-  return `${size.name} (${size.oz} oz), ${flavor}, ${fizzOf(e.fizz).name.toLowerCase()} fizz`;
+  return `a ${size.name} (${size.oz} oz), ${flavor}, ${fizzOf(e.fizz).name.toLowerCase()} fizz`;
 }
 
 function logForm(ctx, sum) {
+  const t = ctx.title;
   const set = (key) => (value) => { choice[key] = value; saveChoice(); ctx.render(); };
   const st = sum.settings;
   const p = pour(choice, st);
   const r = replacedOf(choice.replaced);
-  const co2 = choice.fizz === "still" ? "no CO2" : `${pct(p.co2Pct)} of a cylinder (${money(p.co2Cost)})`;
+  const co2 = choice.fizz === "still" ? "no CO2" : `${pct(p.co2Pct)} of the cylinder (${money(p.co2Cost)})`;
   const syrup = p.syrupOz ? `${floz(p.syrupOz)} of syrup (${money(p.syrupCost)})` : "no syrup";
   const savesLine = p.saved >= 0
-    ? `Saves ${money(p.saved)} against a ${r.name} at ${money(p.storePrice)}.`
-    : `Costs ${money(-p.saved)} more than a ${r.name} at ${money(p.storePrice)}.`;
+    ? `It puts ${money(p.saved)} toward the fountain, against a ${r.name} at ${money(p.storePrice)}.`
+    : `It costs ${money(-p.saved)} more than a ${r.name} at ${money(p.storePrice)} would, ${t}.`;
 
   return h("section", { class: "section fountain-log" },
-    h("h2", { class: "section-label" }, "Log a pour"),
+    h("h2", { class: "section-label" }, "Enter a glass"),
     choiceGroup("size", "Size", SIZES.map((x) => ({ value: x.cycles, label: x.name, sub: `${x.oz} oz` })), choice.cycles, set("cycles")),
     choiceGroup("flavor", "Flavor dial", FLAVORS.map((x) => ({ value: x.dial, label: String(x.dial), sub: x.dial === 0 ? "None" : x.name })), choice.flavor, set("flavor"), "is-dial"),
     h("div", { class: "fountain-boost" },
@@ -157,20 +159,20 @@ function logForm(ctx, sum) {
       }, "+"),
       h("span", { class: "fountain-boost-note" }, `+${SYRUP_PER_STEP} fl oz each, per 8 oz`)),
     choiceGroup("fizz", "Fizz", FIZZ.map((x) => ({ value: x.id, label: x.name })), choice.fizz, set("fizz")),
-    choiceGroup("replaced", "Instead of buying", REPLACED.map((x) => ({ value: x.id, label: x.name.replace("Sam’s Club ", "Sam’s "), sub: `${x.size} · ${money(st[`price_${x.id}`])}` })), choice.replaced, set("replaced"), "is-replaced"),
+    choiceGroup("replaced", "In place of", REPLACED.map((x) => ({ value: x.id, label: x.name.replace("Sam’s Club ", "Sam’s "), sub: `${x.size} · ${money(st[`price_${x.id}`])}` })), choice.replaced, set("replaced"), "is-replaced"),
     h("p", { class: "fountain-preview", role: "status" },
-      `Uses ${syrup} and ${co2}: ${money(p.cost)} in all. `,
+      `This glass takes ${syrup} and ${co2}: ${money(p.cost)} in all. `,
       h("strong", null, savesLine),
-      ` About ${mg(p.caffeine)} of caffeine (the ${r.name.replace("Sam’s Club ", "")} has ${mg(p.storeCaffeine)}).`),
+      ` About ${mg(p.caffeine)} of caffeine, ${t}; the ${r.name.replace("Sam’s Club ", "")} carries ${mg(p.storeCaffeine)}.`),
     h("button", {
       id: "fountain-log",
       type: "button",
       class: "btn btn-primary fountain-log-btn",
       onClick: () => {
         const e = logPour(choice);
-        if (e) ctx.slip(`Logged: ${describe(e)}. Saved ${money(e.store_price - e.syrup_cost - e.co2_cost)}.`);
+        if (e) { const net = e.store_price - e.syrup_cost - e.co2_cost; ctx.slip(`Noted, ${t}: ${describe(e)}. ${net >= 0 ? `${money(net)} toward the fountain.` : `${money(-net)} dearer than the can.`}`); }
       },
-    }, "Log this pour"),
+    }, "Enter this glass"),
     h("div", { class: "actions" },
       h("button", {
         id: "fountain-undo",
@@ -179,7 +181,7 @@ function logForm(ctx, sum) {
         disabled: !sum.count,
         onClick: () => {
           const e = undoLast();
-          if (e) ctx.slip(`Taken back: ${describe(e)}.`);
+          if (e) ctx.slip(`Struck out, ${t}: ${describe(e)}.`);
         },
       }, "Undo last"),
       syncLine(ctx)));
@@ -188,13 +190,13 @@ function logForm(ctx, sum) {
 function syncLine(ctx) {
   let text;
   let warn = false;
-  if (ctx.demo) text = "Sample household: these pours stay on this phone.";
-  else if (fState.saving) text = "Copying to your private ledger…";
-  else if (fState.dirty && fState.error) { text = `Saved on this phone. Not yet copied to GitHub: ${fState.error}. It will try again.`; warn = true; }
-  else if (fState.dirty) text = "Saved on this phone; copying to GitHub shortly.";
-  else if (fState.syncedAt) text = "Safe in your private ledger.";
-  else if (fState.loading) text = "Reading the account from GitHub…";
-  else if (fState.error) { text = `Couldn’t read the account from GitHub: ${fState.error}.`; warn = true; }
+  if (ctx.demo) text = "The sample household: these entries stay on this phone.";
+  else if (fState.saving) text = "Copying it into your private ledger…";
+  else if (fState.dirty && fState.error) { text = `Noted on this phone, but not yet copied to GitHub (${fState.error}). I shall try again.`; warn = true; }
+  else if (fState.dirty) text = "Noted on this phone; I’ll copy it to GitHub directly.";
+  else if (fState.syncedAt) text = "Safely copied into your private ledger.";
+  else if (fState.loading) text = "Fetching the account from GitHub…";
+  else if (fState.error) { text = `I couldn’t fetch the account from GitHub (${fState.error}).`; warn = true; }
   else text = "";
   return h("p", { class: ["marginal", "fountain-sync", warn && "warn"], role: "status" }, text);
 }
@@ -213,8 +215,8 @@ function gauge(label, leftShare, figure, detail, since, buttonId, buttonText, on
       h("span", { class: "fountain-gauge-label" }, label),
       h("span", { class: ["fountain-gauge-figure", "num", low && "is-low"] }, figure)),
     h("div", { role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(share * 100), "aria-label": `${label} left` }, bar),
-    h("p", { class: "fountain-gauge-detail meta" }, detail,
-      sinceDate ? ` In since ${shortDayET(sinceDate)}.` : " Counting every pour logged so far; tap below when you put a fresh one in."),
+    h("p", { class: "fountain-gauge-detail meta" }, low && leftShare > 0 ? "Running low. " : "", detail,
+      sinceDate ? ` In service since ${shortDayET(sinceDate)}.` : " I’ve counted every glass entered so far; tell me below when a fresh one goes in."),
     h("button", { id: buttonId, type: "button", class: "btn btn-quiet fountain-new", onClick: onNew }, buttonText));
 }
 
@@ -225,46 +227,48 @@ function supplies(ctx, sum) {
   const u = pour(usual, st);
   const co2Pours = u.co2Pct > 0 ? Math.max(0, Math.floor(sp.co2Left / u.co2Pct)) : null;
   const syrupPours = u.syrupOz > 0 ? Math.max(0, Math.floor(sp.syrupLeft / u.syrupOz)) : null;
-  const usualName = "the one picked above";
+  const usualName = "the one above";
+  const t = ctx.title;
   const confirmNew = (what, which) => () => {
-    if (!window.confirm(`Put in a fresh ${what}? Its gauge starts full from now.`)) return;
+    if (!window.confirm(`A fresh ${what}, ${t}? Its gauge will start full from now.`)) return;
     newSupply(which);
-    ctx.slip(`A fresh ${what}, noted.`);
+    ctx.slip(`Very good, ${t}. A fresh ${what}, noted.`);
   };
   return h("section", { class: "section fountain-supplies" },
-    h("h2", { class: "section-label" }, "Supplies in use"),
+    h("h2", { class: "section-label" }, "Below stairs: the supplies in use"),
     gauge("CO2 cylinder", sp.co2Left / 100,
       sp.co2Left > 0 ? `${pct(Math.round(sp.co2Left * 10) / 10)} left` : "empty",
-      co2Pours === null ? "Still pours use no CO2." : `About ${plural(co2Pours, "more pour")} like ${usualName}.`,
-      sp.co2Since, "fountain-new-co2", "New cylinder", confirmNew("CO2 cylinder", "co2")),
+      co2Pours === null ? "A still glass takes no CO2." : `Enough for some ${plural(co2Pours, "more glass", "more glasses")} like ${usualName}.`,
+      sp.co2Since, "fountain-new-co2", "A fresh cylinder went in", confirmNew("CO2 cylinder", "co2")),
     gauge("Syrup bottle", sp.syrupLeft / st.syrup_bottle_oz,
       sp.syrupLeft > 0 ? `${floz(Math.round(sp.syrupLeft * 10) / 10)} of ${floz(st.syrup_bottle_oz)} left` : "empty",
-      syrupPours === null ? "No-flavor pours use no syrup." : `About ${plural(syrupPours, "more pour")} like ${usualName}.`,
-      sp.syrupSince, "fountain-new-syrup", "New bottle", confirmNew("syrup bottle", "syrup")));
+      syrupPours === null ? "A glass with no flavor takes no syrup." : `Enough for some ${plural(syrupPours, "more glass", "more glasses")} like ${usualName}.`,
+      sp.syrupSince, "fountain-new-syrup", "A fresh bottle went in", confirmNew("syrup bottle", "syrup")));
 }
 
 // ---------------------------------------------------------------- today --
 
-function today(sum) {
+function today(sum, title) {
   const t = sum.today;
   const section = h("section", { class: "section fountain-today" }, h("h2", { class: "section-label" }, "Today"));
   if (!t) {
-    section.append(h("p", { class: "meta" }, "No pours logged today."));
+    section.append(h("p", { class: "meta" }, `Nothing entered today, ${title}.`));
     return section;
   }
   const over = t.caffeine > CAFFEINE_DAY_LIMIT;
   section.append(h("dl", { class: "fountain-table" },
-    row(`${plural(t.entries.length, "pour")} cost`, money(t.cost)),
-    row("The drinks they replaced", money(t.store)),
-    row(t.saved >= 0 ? "Saved today" : "Cost more than the store today", money(Math.abs(t.saved)), t.saved >= 0 ? "is-total is-good" : "is-total"),
+    row(`${plural(t.entries.length, "glass", "glasses")} cost`, money(t.cost)),
+    row("The cans they replaced", money(t.store)),
+    row(t.saved >= 0 ? "Put toward the fountain today" : "Cost more than the cans today", money(Math.abs(t.saved)), t.saved >= 0 ? "is-total is-good" : "is-total"),
     row("Caffeine today", mg(t.caffeine), "is-gap"),
-    row(over ? `Over the ${CAFFEINE_DAY_LIMIT} mg a day guideline by` : `Left of the ${CAFFEINE_DAY_LIMIT} mg a day guideline`, mg(Math.abs(CAFFEINE_DAY_LIMIT - t.caffeine)), over ? "is-over" : null)));
+    row(over ? `Over the ${CAFFEINE_DAY_LIMIT} mg a day guideline by` : `Within the ${CAFFEINE_DAY_LIMIT} mg a day guideline by`, mg(Math.abs(CAFFEINE_DAY_LIMIT - t.caffeine)), over ? "is-over" : null)),
+    over ? h("p", { class: "marginal warn" }, `If I may, ${title}: that is rather a lot of caffeine for one day.`) : null);
   return section;
 }
 
 // -------------------------------------------------- what each level uses --
 
-function levels(sum) {
+function levels(sum, t) {
   const st = sum.settings;
   const size = sizeOf(choice.cycles);
   const ofBottle = (oz) => `${((oz / st.syrup_bottle_oz) * 100).toFixed(2)}%`;
@@ -296,9 +300,9 @@ function levels(sum) {
   });
 
   return h("section", { class: "section fountain-levels" },
-    h("h2", { class: "section-label" }, `What each setting uses, ${size.name} ${size.oz} oz`),
+    h("h2", { class: "section-label" }, `What each setting takes, ${size.name} ${size.oz} oz`),
     h("p", { class: "meta fountain-levels-note" },
-      `Every pour is made of 8 fl oz cycles: Small 1, Medium 2, Large 3. ${size.cycles === 1 ? "These are the 8 fl oz figures." : `These are ${size.cycles} × the 8 fl oz figures.`}`),
+      `The Fountain draws every glass in 8 fl oz measures: a Small is one, a Medium two, a Large three. ${size.cycles === 1 ? "These figures are for one." : `These figures are for ${size.cycles === 2 ? "two" : "three"}.`}`),
     h("table", { class: "fountain-grid" },
       h("caption", null, `Syrup (a ${floz(st.syrup_bottle_oz)} bottle at ${money(st.syrup_bottle_price)})`),
       h("thead", null, h("tr", null,
@@ -311,7 +315,7 @@ function levels(sum) {
         h("th", { scope: "col" }, "Fizz"), h("th", { scope: "col" }, "Cylinder"), h("th", { scope: "col" }, "Pours per cylinder"), h("th", { scope: "col" }, "Cost"))),
       h("tbody", null, fizzRows)),
     h("p", { class: "marginal" },
-      "SodaStream rates a cylinder at up to 120 Small pours (Light: 0.833% each). It doesn’t publish Medium and Strong, so 1.5× and 2× Light are estimates; change them under Settings."));
+      `SodaStream rates a cylinder at up to 120 Small glasses at Light fizz (0.833% apiece). They don’t say what Medium and Strong take, so 1.5 and 2 times Light are my estimates, ${t}; correct them under Settings if experience says otherwise.`));
 }
 
 // -------------------------------------------------------------- figures --
@@ -320,34 +324,35 @@ function figures(sum) {
   const t = sum.totals;
   const st = sum.settings;
   return h("section", { class: "section fountain-stats" },
-    h("h2", { class: "section-label" }, "The figures"),
+    h("h2", { class: "section-label" }, "The reckoning"),
     h("dl", { class: "fountain-table" },
-      row("Pours made", String(sum.count), "is-total"),
+      row("Glasses drawn", String(sum.count), "is-total"),
       SIZES.filter((x) => sum.bySize[x.cycles]).map((x) => row(`${x.name} (${x.oz} oz)`, String(sum.bySize[x.cycles]), "is-sub")),
-      REPLACED.filter((x) => sum.byReplaced[x.id]).map((x) => row(`instead of a ${x.name}`, String(sum.byReplaced[x.id]), "is-sub")),
-      row("Ounces poured", `${Math.round(t.oz)} oz`),
+      REPLACED.filter((x) => sum.byReplaced[x.id]).map((x) => row(`in place of a ${x.name}`, String(sum.byReplaced[x.id]), "is-sub")),
+      row("Ounces drawn", `${Math.round(t.oz)} oz`),
       row("Syrup used", `${floz(Math.round(t.syrupOz * 10) / 10)} · ${(t.syrupOz / st.syrup_bottle_oz).toFixed(2)} bottles`, "is-gap"),
       row("CO2 used", `${(t.co2Pct / 100).toFixed(2)} cylinders`),
       row("Spent on syrup", money(t.syrupCost)),
       row("Spent on CO2", money(t.co2Cost)),
-      row("Total spent on supplies", money(sum.spent), "is-total"),
-      row("The store drinks would have cost", money(t.store)),
-      row("Net saved", money(sum.saved), "is-total"),
+      row("Spent on supplies in all", money(sum.spent), "is-total"),
+      row("The cans would have cost", money(t.store)),
+      row("Net saving", money(sum.saved), "is-total"),
       sum.paidOff
         ? row("Profit beyond the machine", money(sum.profit), "is-good")
-        : row("Still to pay off", money(sum.remaining)),
-      sum.perPour !== null ? row("Average saved per pour", money(sum.perPour)) : null,
-      row("Caffeine, all told", mg(t.caffeine), "is-gap"),
-      sum.dayCount ? row("Average caffeine per day", mg(t.caffeine / sum.dayCount)) : null));
+        : row("Still outstanding", money(sum.remaining)),
+      sum.perPour !== null ? row("Average saving a glass", money(sum.perPour)) : null,
+      row("Caffeine in all", mg(t.caffeine), "is-gap"),
+      sum.dayCount ? row("Caffeine on an average day", mg(t.caffeine / sum.dayCount)) : null));
 }
 
 // -------------------------------------------------------------- history --
 
 function history(ctx, sum) {
+  const t = ctx.title;
   const section = h("section", { class: "section fountain-history" },
-    h("h2", { class: "section-label" }, "The pours, newest first"));
+    h("h2", { class: "section-label" }, "The glasses, latest first"));
   if (!sum.count) {
-    section.append(h("p", { class: "meta" }, "Nothing logged yet."));
+    section.append(h("p", { class: "meta" }, `No glasses entered yet, ${t}.`));
     return section;
   }
   const days = sum.days.slice().reverse();
@@ -388,20 +393,20 @@ function item(ctx, e) {
         h("span", { class: "kind-label" }, `${size.name} ${size.oz} oz`),
         h("span", { class: "kind-note" }, ` · ${flavor} · ${fizzOf(e.fizz).name} fizz`),
         h("span", { class: "fountain-entry-sums meta" },
-          `instead of a ${replacedOf(e.replaced).name} (${money(e.store_price)}): ${e.syrup_oz ? `${floz(e.syrup_oz)} syrup` : "no syrup"}, ${e.co2_pct ? `${pct(e.co2_pct)} of a cylinder` : "no CO2"}, ${money(e.syrup_cost + e.co2_cost)}. `,
+          `in place of a ${replacedOf(e.replaced).name} (${money(e.store_price)}): ${e.syrup_oz ? `${floz(e.syrup_oz)} syrup` : "no syrup"}, ${e.co2_pct ? `${pct(e.co2_pct)} of the cylinder` : "no CO2"}, ${money(e.syrup_cost + e.co2_cost)}. `,
           h("span", { class: net >= 0 ? "fountain-good" : "fountain-loss" }, net >= 0 ? `Saved ${money(net)}` : `${money(-net)} over`),
           ` · ${mg(e.caffeine_mg)}`)),
       h("button", {
         type: "button",
         class: "btn btn-quiet fountain-strike",
-        "aria-label": `Delete the ${size.name} pour logged at ${d ? clockET(d) : "an unknown time"}`,
+        "aria-label": `Strike out the ${size.name} glass entered at ${d ? clockET(d) : "an unknown time"}`,
         onClick: () => {
           const when = d ? `${clockET(d)} on ${longDayET(d)}` : "an unknown time";
-          if (!window.confirm(`Delete the ${size.name} pour logged at ${when}?`)) return;
+          if (!window.confirm(`Strike out the ${size.name} glass entered at ${when}, ${ctx.title}?`)) return;
           removeEntry(e.id);
-          ctx.slip(`Deleted: ${describe(e)}.`);
+          ctx.slip(`Struck out, ${ctx.title}: ${describe(e)}.`);
         },
-      }, "Delete")));
+      }, "Strike out")));
 }
 
 // ------------------------------------------------------------- settings --
@@ -429,14 +434,15 @@ const showValue = (f, v) => (f.money ? money(v) : String(v));
 function settingsSection(ctx, sum) {
   const st = sum.settings;
   const section = h("section", { class: "section fountain-prices" },
-    h("h2", { class: "section-label" }, "Settings"));
+    h("h2", { class: "section-label" }, "Settings"),
+    h("p", { class: "meta" }, `The figures I reckon by, ${ctx.title}. New figures apply to glasses entered from now on; earlier entries keep the figures of their day.`));
   if (!editingSettings) {
     for (const g of FIELD_GROUPS) {
       section.append(h("p", { class: "fountain-set-head" }, g.head),
         h("dl", { class: "fountain-table" }, g.fields.map((f) => row(f.label, showValue(f, st[f.key])))));
     }
     section.append(h("div", { class: "actions" },
-      h("button", { id: "fountain-edit-settings", type: "button", class: "btn", onClick: () => { editingSettings = true; ctx.render(); } }, "Change settings")));
+      h("button", { id: "fountain-edit-settings", type: "button", class: "btn", onClick: () => { editingSettings = true; ctx.render(); } }, "Change the figures")));
     return section;
   }
   const inputs = {};
@@ -448,12 +454,12 @@ function settingsSection(ctx, sum) {
       for (const f of ALL_FIELDS) {
         const v = Number(String(inputs[f.key].value).replace(/[$,\s%]/g, ""));
         const zeroOk = !f.money && f.key !== "syrup_bottle_oz";
-        if (!(v > 0 || (zeroOk && v === 0))) { ctx.slip(`“${f.label}” needs a number${zeroOk ? "" : " above zero"}.`, { tone: "warn" }); inputs[f.key].focus(); return; }
+        if (!(v > 0 || (zeroOk && v === 0))) { ctx.slip(`I need a number${zeroOk ? "" : " above nought"} for “${f.label}”, ${ctx.title}.`, { tone: "warn" }); inputs[f.key].focus(); return; }
         next[f.key] = f.money ? Math.round(v * 100) : v;
       }
       editingSettings = false;
       setSettings(next);
-      ctx.slip("Saved. The new settings count for pours logged from now on.");
+      ctx.slip(`The figures are updated, ${ctx.title}. I’ll use them from the next glass.`);
     },
   },
   FIELD_GROUPS.map((g) => h("fieldset", { class: "fountain-set-group" },
@@ -466,9 +472,8 @@ function settingsSection(ctx, sum) {
       });
       return h("label", { class: "fountain-price", for: id }, h("span", null, f.label), inputs[f.key]);
     }))),
-  h("p", { class: "marginal" }, "New settings count for pours logged from now on; pours already logged keep the figures of their day."),
   h("div", { class: "actions" },
-    h("button", { type: "submit", class: "btn btn-primary" }, "Save settings"),
+    h("button", { type: "submit", class: "btn btn-primary" }, "Save the figures"),
     h("button", { type: "button", class: "btn btn-quiet", onClick: () => { editingSettings = false; ctx.render(); } }, "Cancel"),
     h("button", {
       type: "button", class: "btn btn-quiet",
@@ -483,7 +488,7 @@ function settingsSection(ctx, sum) {
 function housekeeping(ctx, sum) {
   return h("section", { class: "section fountain-house" },
     h("h2", { class: "section-label" }, "Housekeeping"),
-    h("p", { class: "meta" }, "Starts the account again from the full price. Every pour logged is wiped, here and on GitHub. Your settings are kept."),
+    h("p", { class: "meta" }, "Starts the account afresh from the full price. Every glass on record goes, here and on GitHub; the figures under Settings stay."),
     h("div", { class: "actions" },
       h("button", {
         id: "fountain-reset",
@@ -491,10 +496,10 @@ function housekeeping(ctx, sum) {
         class: "btn btn-danger",
         disabled: !sum.count,
         onClick: () => {
-          if (!window.confirm(`Reset all data? This wipes all ${plural(sum.count, "pour")} logged and starts again from ${money(sum.cost)}. It can’t be undone.`)) return;
+          if (!window.confirm(`Reset all data, ${ctx.title}? All ${plural(sum.count, "glass", "glasses")} on record will go, here and on GitHub, and the account starts again at ${money(sum.cost)}. It cannot be undone.`)) return;
           resetAll();
           showAll = false;
-          ctx.slip("The fountain account has been started afresh.", { tone: "firm" });
+          ctx.slip(`The fountain account is started afresh, ${ctx.title}.`, { tone: "firm" });
         },
       }, "Reset all data")));
 }
