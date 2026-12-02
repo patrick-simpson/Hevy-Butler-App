@@ -29,7 +29,7 @@
    ========================================================================== */
 
 :root {
-  --ledger-build: "ledger-v8";   /* must match sw.js VERSION; see tools/bump_version.py */
+  --ledger-build: "ledger-v9";   /* must match sw.js VERSION; see tools/bump_version.py */
   --paper: #F4EEE1;
   --paper-light: #FBF8F1;     /* memos, inputs: a fresher sheet */
   --paper-deep: #E9DFC9;      /* section tabs not in use */
@@ -1744,17 +1744,44 @@ body[data-route="welcome"] .slip { bottom: calc(env(safe-area-inset-bottom) + 1r
 .fountain-under { margin-top: calc(var(--lh) * 0.3); }
 .fountain-under strong { font-weight: 600; }
 
-.fountain-buttons { display: flex; flex-direction: column; gap: 0.65rem; }
-.fountain-btn {
-  flex-direction: column; align-items: flex-start;
-  min-height: 4.25rem; padding: 0.5rem 1rem; width: 100%;
-  text-align: left;
+.fountain-choice { border: 0; padding: 0; margin: 0 0 calc(var(--lh) * 0.5); min-width: 0; }
+.fountain-choice legend {
+  padding: 0; margin-bottom: 0.25rem;
+  font-variant-caps: all-small-caps; letter-spacing: 0.07em; font-weight: 600; font-size: 1.0625rem;
 }
-.fountain-btn-name { font-size: 1.3125rem; line-height: 1.2; }
-.fountain-btn-detail {
-  font-variant-caps: normal; letter-spacing: 0; font-weight: 400;
-  font-size: 1rem; font-style: italic; opacity: 0.92;
+.fountain-seg { display: flex; border: 1.5px solid var(--ink); border-radius: 2px; }
+.fountain-opt {
+  flex: 1 1 0; min-width: 0;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 3rem; padding: 0.25rem 0.2rem;
+  border-left: 1px solid var(--ink);
+  cursor: pointer; text-align: center; line-height: 1.15;
+  font-size: 1.0625rem;
+  touch-action: manipulation;
 }
+.fountain-opt:first-child { border-left: 0; }
+.fountain-opt.is-on { background: var(--red); color: var(--paper-light); font-weight: 600; }
+.fountain-opt:has(input:focus-visible) { outline: 3px solid var(--red); outline-offset: 2px; position: relative; z-index: 1; }
+.fountain-custom { display: block; margin: -0.25rem 0 calc(var(--lh) * 0.5); }
+.fountain-custom > span { display: block; font-style: italic; color: var(--ink-2); font-size: 1rem; }
+.fountain-custom .field-input { max-width: 9rem; }
+.fountain-preview { margin: calc(var(--lh) * 0.25) 0 calc(var(--lh) * 0.5); color: var(--ink-2); font-style: italic; }
+.fountain-log-btn { width: 100%; min-height: 3.75rem; font-size: 1.375rem; }
+
+.fountain-grid { width: 100%; border-collapse: collapse; margin-bottom: calc(var(--lh) * 0.5); }
+.fountain-grid caption { text-align: left; font-variant-caps: all-small-caps; letter-spacing: 0.07em; font-weight: 600; font-size: 1.0625rem; padding-bottom: 0.15rem; }
+.fountain-grid th, .fountain-grid td { padding: 0.2rem 0.3rem 0.2rem 0; border-bottom: 1px solid var(--rule); text-align: left; font-weight: 400; vertical-align: baseline; }
+.fountain-grid thead th { font-style: italic; color: var(--ink-3); font-size: 0.9375rem; border-bottom: 1px solid var(--ink); }
+.fountain-grid td:last-child, .fountain-grid th:last-child { text-align: right; padding-right: 0; }
+.fountain-grid tr.is-chosen th, .fountain-grid tr.is-chosen td { font-weight: 600; color: var(--red); }
+
+.fountain-day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; padding-right: 0; }
+.fountain-day-saved { font-family: var(--font-text); font-size: 1rem; font-style: italic; color: var(--green); }
+.fountain-day-saved.is-loss { color: var(--red); }
+
+.fountain-price-form { display: grid; gap: calc(var(--lh) * 0.35); }
+.fountain-price > span { display: block; font-size: 1rem; color: var(--ink-2); }
+.fountain-price .field-input { max-width: 10rem; margin-top: 0.1rem; }
 .fountain-sync { margin-top: 0; flex: 1 1 12rem; }
 
 .fountain-table { margin: 0; }

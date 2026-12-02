@@ -50,12 +50,13 @@ Open it here: **https://patrick-simpson.github.io/Hevy-Butler-App/**
   which Claude model writes his reviews (Sonnet, Opus or the very thrifty Haiku),
   and a button to make him rehearse on your latest workout (nothing in Hevy changes),
   and a link to the monthly accounts.
-- **Fountain**: how quickly the SodaStream Fountain ($159) pays for itself. Tap
-  a big button each time you make a drink instead of buying a can; the account
-  counts down to $0.00, then says **PAID OFF!** and counts the profit. Below are
-  the drink counts, store money vs. syrup and CO2, and a log of every drink with
-  **Undo last**, **Delete** and **Reset all data**. Taps are kept on the phone at
-  once and copied to the private repo a moment later, so nothing is lost without signal.
+- **Fountain**: how quickly the SodaStream Fountain ($159) pays for itself.
+  Log each drink by size, syrup strength and fizz; it works out the syrup and
+  CO2 used and the cost from your prices, and each day with drinks saves what a
+  Sam's Club Bloom would have cost, less the drinks. It counts down to $0.00,
+  then says **PAID OFF!** and counts the profit, with today's saving, what each
+  setting uses, the totals and every drink (**Undo last**, **Delete**, **Reset
+  all data**). Kept on the phone at once and copied to the private repo.
 
 Phone and email alerts are off by choice: no buzzes, no emails. Open the ledger whenever you
 like to see what he has been up to. All times are Eastern Time.

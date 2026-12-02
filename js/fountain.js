@@ -1,53 +1,129 @@
 // THE FOUNTAIN ACCOUNT: how quickly the SodaStream Fountain pays for itself.
 //
-// Every drink made at home instead of bought in a can saves (store price minus
-// syrup and CO2). Those savings pay off the machine; after that, it's profit.
+// Each drink is logged by its size, syrup strength and fizz level. From the
+// prices of a CO2 tank and a pack of syrup, the app works out how much syrup
+// and CO2 that drink used and what it cost. Each day you made drinks is then
+// set against what you'd have spent on Sam's Club Blooms that day; the
+// difference pays off the machine, and after that it's profit.
 //
 // The account lives on the phone first, so a tap never waits on the signal,
 // and is then copied to fountain.json in the private repo, so it survives a
-// new phone or a cleared browser. Money is kept in whole cents throughout.
+// new phone or a cleared browser. Money is kept in cents (fractions allowed,
+// rounded only for display).
 
 import { store } from "./store.js";
 import { GitHubError } from "./github.js";
 import { buzz } from "./dom.js";
+import { dayKeyET } from "./time.js";
 
 export const PURCHASE = { name: "SodaStream Fountain", cost: 15900 };
 
-export const DRINKS = [
-  { kind: "monster", name: "Sam’s Club Monster", size: "16 oz", store: 183, soda: 54 },
-  { kind: "bloom", name: "Sam’s Club Bloom", size: "12 oz", store: 133, soda: 41 },
-  { kind: "can", name: "Grocery single can", size: "12 oz", note: "Bloom or energy at Walmart or Target", store: 256, soda: 41 },
-];
+/** Starting prices. The owner can change them on the Fountain page. */
+export const DEFAULT_PRICES = {
+  co2_tank: 1399,       // cents for one CO2 tank
+  co2_liters: 28,       // liters of drink one tank fizzes at Medium (SodaStream: up to 120 × 8 oz)
+  syrup_pack: 1799,     // cents for a pack of syrup
+  syrup_bottles: 4,     // bottles in that pack
+  syrup_ml: 440,        // syrup in one bottle
+  syrup_liters: 7,      // liters of drink one bottle makes at Regular strength
+  bloom: 133,           // cents for one 12 oz Sam's Club Bloom
+  bloom_per_day: 1,     // Blooms you'd otherwise drink in a day
+};
 
-export const drinkOf = (kind) => DRINKS.find((d) => d.kind === kind) || null;
+export const SIZES = [8, 16, 24];   // the Fountain's own cup sizes, in fl oz
+export const STRENGTHS = [
+  { id: "light", name: "Light", x: 0.75 },
+  { id: "regular", name: "Regular", x: 1 },
+  { id: "strong", name: "Strong", x: 1.25 },
+];
+export const FIZZ = [
+  { id: "still", name: "Still", x: 0 },
+  { id: "light", name: "Light", x: 0.6 },
+  { id: "medium", name: "Medium", x: 1 },
+  { id: "strong", name: "Strong", x: 1.4 },
+];
+const OZ_L = 0.0295735;
+const TBSP_ML = 14.787;
+
+export const strengthOf = (id) => STRENGTHS.find((s) => s.id === id) || STRENGTHS[1];
+export const fizzOf = (id) => FIZZ.find((f) => f.id === id) || FIZZ[2];
 
 export function money(cents) {
   return (Math.round(cents) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
+export function tbsp(ml) {
+  const t = ml / TBSP_ML;
+  return t < 0.95 ? `${Math.round(t * 3)} tsp` : `${(Math.round(t * 10) / 10).toString()} tbsp`;
+}
+
+// --------------------------------------------------------------- the math --
+
+/** What one drink uses and costs, at the given prices. */
+export function usage(oz, strengthId, fizzId, prices) {
+  const p = { ...DEFAULT_PRICES, ...(prices || {}) };
+  const liters = oz * OZ_L;
+  const syrupMl = liters * (p.syrup_ml / p.syrup_liters) * strengthOf(strengthId).x;
+  const syrupCost = (syrupMl / p.syrup_ml) * (p.syrup_pack / p.syrup_bottles);
+  const co2Share = (liters / p.co2_liters) * fizzOf(fizzId).x;   // fraction of a tank
+  const co2Cost = co2Share * p.co2_tank;
+  return { oz, liters, syrupMl, syrupCost, co2Share, co2Cost, cost: syrupCost + co2Cost };
+}
+
+export const bloomDay = (prices) => {
+  const p = { ...DEFAULT_PRICES, ...(prices || {}) };
+  return p.bloom * p.bloom_per_day;
+};
 
 // ---------------------------------------------------------------- the file --
 
 export function emptyDoc() {
-  return { version: 1, purchase: { ...PURCHASE }, entries: [], removed: [], reset_at: null };
+  return { version: 2, purchase: { ...PURCHASE }, prices: { ...DEFAULT_PRICES }, prices_at: null, entries: [], removed: [], reset_at: null };
+}
+
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+function cleanPrices(p) {
+  const out = { ...DEFAULT_PRICES };
+  if (!p || typeof p !== "object") return out;
+  for (const k of Object.keys(DEFAULT_PRICES)) {
+    const v = num(p[k]);
+    if (v !== null && v > 0) out[k] = v;
+  }
+  return out;
 }
 
 function cleanEntry(e) {
-  if (!e || typeof e !== "object" || !e.id || !e.at || !drinkOf(e.kind)) return null;
-  const d = drinkOf(e.kind);
-  const store_ = Number.isFinite(e.store) ? Math.round(e.store) : d.store;
-  const soda = Number.isFinite(e.soda) ? Math.round(e.soda) : d.soda;
-  return { id: String(e.id), at: String(e.at), kind: e.kind, store: store_, soda };
+  if (!e || typeof e !== "object" || !e.id || !e.at || !(num(e.oz) > 0)) return null;
+  if (Number.isNaN(Date.parse(e.at))) return null;
+  const strength = strengthOf(e.strength).id;
+  const fizz = fizzOf(e.fizz).id;
+  const fallback = usage(e.oz, strength, fizz, DEFAULT_PRICES);
+  const pick = (v, d) => (num(v) !== null && v >= 0 ? v : d);
+  return {
+    id: String(e.id),
+    at: String(e.at),
+    oz: e.oz,
+    strength,
+    fizz,
+    syrup_ml: pick(e.syrup_ml, fallback.syrupMl),
+    co2_share: pick(e.co2_share, fallback.co2Share),
+    syrup_cost: pick(e.syrup_cost, fallback.syrupCost),
+    co2_cost: pick(e.co2_cost, fallback.co2Cost),
+    bloom_day: pick(e.bloom_day, bloomDay(DEFAULT_PRICES)),
+  };
 }
 
 export function normalize(doc) {
   const out = emptyDoc();
   if (!doc || typeof doc !== "object") return out;
-  if (doc.purchase && Number.isFinite(doc.purchase.cost)) out.purchase = { name: String(doc.purchase.name || PURCHASE.name), cost: Math.round(doc.purchase.cost) };
+  if (doc.purchase && num(doc.purchase.cost) !== null) out.purchase = { name: String(doc.purchase.name || PURCHASE.name), cost: Math.round(doc.purchase.cost) };
+  out.prices = cleanPrices(doc.prices);
+  out.prices_at = typeof doc.prices_at === "string" ? doc.prices_at : null;
   out.reset_at = typeof doc.reset_at === "string" ? doc.reset_at : null;
   out.removed = Array.isArray(doc.removed) ? [...new Set(doc.removed.map(String))] : [];
   const seen = new Set();
   for (const raw of Array.isArray(doc.entries) ? doc.entries : []) {
-    const e = cleanEntry(raw);
+    const e = cleanEntry(raw);   // entries from the first version (button taps) have no size and are dropped
     if (!e || seen.has(e.id)) continue;
     seen.add(e.id);
     out.entries.push(e);
@@ -65,13 +141,18 @@ function tidy(doc) {
   return doc;
 }
 
+const later = (p, q) => (!p ? q : !q ? p : Date.parse(p) >= Date.parse(q) ? p : q);
+
 /** Two copies of the account (this phone's and GitHub's) made into one: nothing logged on either is lost. */
 export function merge(a, b) {
   const x = normalize(a);
   const y = normalize(b);
-  const later = (p, q) => (!p ? q : !q ? p : Date.parse(p) >= Date.parse(q) ? p : q);
   const out = emptyDoc();
   out.purchase = x.purchase;
+  const newer = later(x.prices_at, y.prices_at);
+  const pricesFrom = newer && newer === y.prices_at && newer !== x.prices_at ? y : x;
+  out.prices = { ...pricesFrom.prices };
+  out.prices_at = pricesFrom.prices_at;
   out.reset_at = later(x.reset_at, y.reset_at);
   out.removed = [...new Set([...x.removed, ...y.removed])];
   const byId = new Map();
@@ -84,39 +165,62 @@ const same = (a, b) => JSON.stringify(normalize(a)) === JSON.stringify(normalize
 
 // ---------------------------------------------------------------- the sums --
 
-export function summarize(doc) {
+export function summarize(doc, now = new Date()) {
   const d = normalize(doc);
   const cost = d.purchase.cost;
-  const counts = Object.fromEntries(DRINKS.map((x) => [x.kind, 0]));
-  let storeTotal = 0;
-  let sodaTotal = 0;
-  let paidOffAt = null;
+  const days = [];
+  const byKey = new Map();
+  const t = { oz: 0, syrupMl: 0, co2Share: 0, syrupCost: 0, co2Cost: 0 };
+  const bySize = {};
   for (const e of d.entries) {
-    counts[e.kind] += 1;
-    storeTotal += e.store;
-    sodaTotal += e.soda;
-    if (!paidOffAt && storeTotal - sodaTotal >= cost) paidOffAt = e.at;
+    const key = dayKeyET(new Date(e.at));
+    let day = byKey.get(key);
+    if (!day) {
+      day = { key, at: e.at, entries: [], cost: 0, bloom: 0, saved: 0 };
+      byKey.set(key, day);
+      days.push(day);
+    }
+    day.entries.push(e);
+    day.cost += e.syrup_cost + e.co2_cost;
+    day.bloom = Math.max(day.bloom, e.bloom_day);
+    t.oz += e.oz;
+    t.syrupMl += e.syrup_ml;
+    t.co2Share += e.co2_share;
+    t.syrupCost += e.syrup_cost;
+    t.co2Cost += e.co2_cost;
+    bySize[e.oz] = (bySize[e.oz] || 0) + 1;
   }
-  const count = d.entries.length;
-  const saved = storeTotal - sodaTotal;
+  let saved = 0;
+  let bloomTotal = 0;
+  let paidOffDay = null;
+  for (const day of days) {
+    day.saved = day.bloom - day.cost;
+    saved += day.saved;
+    bloomTotal += day.bloom;
+    if (!paidOffDay && saved >= cost) paidOffDay = day;
+  }
   const remaining = Math.max(0, cost - saved);
-  const average = count ? saved / count : null;
+  const perDay = days.length ? saved / days.length : null;
+  const today = byKey.get(dayKeyET(now)) || null;
   return {
     cost,
-    count,
-    counts,
-    storeTotal,
-    sodaTotal,
+    prices: d.prices,
+    count: d.entries.length,
+    days,
+    dayCount: days.length,
+    today,
+    totals: t,
+    bySize,
+    spent: t.syrupCost + t.co2Cost,
+    bloomTotal,
     saved,
     remaining,
     profit: Math.max(0, saved - cost),
     paidOff: saved >= cost,
-    paidOffAt,
+    paidOffAt: paidOffDay ? paidOffDay.entries[paidOffDay.entries.length - 1].at : null,
     percent: cost > 0 ? Math.min(100, Math.max(0, (saved / cost) * 100)) : 100,
-    average,
-    drinksLeft: remaining > 0 && average > 0 ? Math.ceil(remaining / average) : 0,
-    // Were it all one kind of drink from here on:
-    leftByKind: Object.fromEntries(DRINKS.map((x) => [x.kind, remaining > 0 ? Math.ceil(remaining / (x.store - x.soda)) : 0])),
+    perDay,
+    daysLeft: remaining > 0 && perDay > 0 ? Math.ceil(remaining / perDay) : null,
     entries: d.entries,
   };
 }
@@ -163,19 +267,16 @@ export async function loadFountain() {
   try {
     const file = await ctxRef.client.fountainFile();
     const merged = merge(fState.doc, file && file.json);
-    const changed = !same(merged, fState.doc);
     fState.doc = merged;
     if (!file || !same(merged, file.json)) fState.dirty = true;
     else { fState.dirty = false; fState.syncedAt = Date.now(); fState.error = null; }
     persist();
-    if (changed) rerender();
     if (fState.dirty) schedulePush(0);
-    else rerender();
   } catch (err) {
     fState.error = reason(err);
-    rerender();
   } finally {
     fState.loading = false;
+    rerender();
   }
 }
 
@@ -196,7 +297,7 @@ async function push() {
       const merged = merge(fState.doc, file && file.json);
       try {
         await ctxRef.client.saveFountainFile({ ...merged, updated: new Date().toISOString() }, file && file.sha);
-        // Anything tapped while the copy was on its way stays dirty for the next one.
+        // Anything logged while the copy was on its way stays dirty for the next one.
         fState.doc = merge(fState.doc, merged);
         fState.dirty = !same(fState.doc, merged);
         fState.syncedAt = Date.now();
@@ -255,13 +356,22 @@ function newId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function logDrink(kind) {
-  const d = drinkOf(kind);
-  if (!d) return null;
+/** Logs one drink, costed at today's prices (so a later price change never rewrites history). */
+export function logDrink(oz, strengthId, fizzId) {
+  if (!(oz > 0)) return null;
+  const prices = fState.doc.prices;
+  const u = usage(oz, strengthId, fizzId, prices);
   // Never two entries in the same millisecond, so "the last one" is always clear.
   const last = fState.doc.entries[fState.doc.entries.length - 1];
   const at = new Date(Math.max(Date.now(), last ? Date.parse(last.at) + 1 : 0)).toISOString();
-  const entry = { id: newId(), at, kind, store: d.store, soda: d.soda };
+  const entry = {
+    id: newId(), at, oz,
+    strength: strengthOf(strengthId).id,
+    fizz: fizzOf(fizzId).id,
+    syrup_ml: u.syrupMl, co2_share: u.co2Share,
+    syrup_cost: u.syrupCost, co2_cost: u.co2Cost,
+    bloom_day: bloomDay(prices),
+  };
   change((doc) => { doc.entries.push(entry); });
   buzz(12);
   return entry;
@@ -277,6 +387,11 @@ export function removeEntry(id) {
 export function undoLast() {
   const e = fState.doc.entries[fState.doc.entries.length - 1];
   return e ? removeEntry(e.id) : null;
+}
+
+/** New prices apply to drinks logged from now on. */
+export function setPrices(prices) {
+  change((doc) => { doc.prices = cleanPrices({ ...doc.prices, ...prices }); doc.prices_at = new Date().toISOString(); });
 }
 
 export function resetAll() {

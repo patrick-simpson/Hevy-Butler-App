@@ -1,7 +1,7 @@
 // The Butler's Ledger: app shell, routing, refresh, Sync and the top hat.
 
 // This file's edition; js/boot.js checks it matches the page and the styles.
-window.LEDGER_BUILD = "ledger-v8";
+window.LEDGER_BUILD = "ledger-v9";
 
 import { h, mount, clear, buzz, prefersReducedMotion } from "./dom.js";
 import { store } from "./store.js";
