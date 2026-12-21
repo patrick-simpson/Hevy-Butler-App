@@ -107,7 +107,7 @@ export function renderAsk(ctx) {
   }
 
   page.append(h("p", { class: "fineprint ask-fine" },
-    "Answered by Claude Haiku 5.5, kept quick and thrifty; with \u201cThink harder\u201d on, by Claude Opus 5.5 at length (marked \u201cthought over\u201d). He reads your Hevy history, the ledger and the last few letters of this conversation. "
+    "Answered by Claude Haiku 5.5, kept quick and thrifty; with \u201cThink harder\u201d on, by Claude Opus 5.6 at length (marked \u201cthought over\u201d). He reads your Hevy history, the ledger and the last few letters of this conversation. "
     + (ctx.demo ? "In the sample household the answers are invented and nothing is sent." : "Each question runs on GitHub, like his rounds.")));
 
   keepWaitingLineTurning(ctx);

@@ -21,7 +21,7 @@ Open it here: **https://patrick-simpson.github.io/Hevy-Butler-App/**
   each lift is coming along, with a small chart.
 - **The monthly accounts**: once a month (on the 1st, at about 10:37 in the
   morning Eastern, 9:37 in winter) the butler steps back and draws up the big picture, written by
-  Claude Opus 5.5 thinking hard. It reads like a formal statement of accounts:
+  Claude Opus 5.6 thinking hard. It reads like a formal statement of accounts:
   the headline and his summary, the highlights, the figures against the period
   before (workouts, sets, weight moved, records, how many lifts are climbing,
   stalled or slipping), sets by muscle group, the balance (each area "well fed",
@@ -41,7 +41,7 @@ Open it here: **https://patrick-simpson.github.io/Hevy-Butler-App/**
   answered by Claude Haiku 5.5, and a question never changes a routine. You can
   close the app while he writes: it carries on waiting when you open it again.
   For a harder question, switch on **Think harder** first: that one question goes
-  to Claude Opus 5.5 instead (about 15 cents rather than a third of a cent, and a
+  to Claude Opus 5.6 instead (about 15 cents rather than a third of a cent, and a
   little slower), and the switch turns itself off again once it is sent. His
   considered replies are marked "thought over".
 - **Household book**: everything he has done, newest first, with each review's

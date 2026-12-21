@@ -175,7 +175,7 @@ export function demoClient() {
           ask_id: askId, conversation: fresh || !top ? top + 1 : top,
           asked: now.toISOString(), asked_et: etStamp(now), question,
           answer: cannedAnswer(question, careful), answered_et: etStamp(done),
-          model: careful ? "claude-opus-5-5" : "claude-haiku-5-5", status: "answered",
+          model: careful ? "claude-opus-5-6" : "claude-haiku-5-5", status: "answered",
           ...(careful ? { careful: true } : {}),
         });
         run.status = "completed";

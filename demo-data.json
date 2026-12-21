@@ -23,7 +23,7 @@
    "last_error_et": null
   },
   "settings": {
-   "model": "claude-sonnet-5-5",
+   "model": "claude-sonnet-5-6",
    "small_weight_lb": 10,
    "small_weight_pct": 10,
    "small_reps": 2,
@@ -125,15 +125,15 @@
     "key": "model",
     "label": "Claude model",
     "kind": "choice",
-    "default": "claude-sonnet-5-5",
+    "default": "claude-sonnet-5-6",
     "choices": [
      {
-      "value": "claude-sonnet-5-5",
-      "label": "Sonnet 5.5 (about 3 cents a workout)"
+      "value": "claude-sonnet-5-6",
+      "label": "Sonnet 5.6 (about 3 cents a workout)"
      },
      {
-      "value": "claude-opus-5-5",
-      "label": "Opus 5.5 (about 6 cents a workout)"
+      "value": "claude-opus-5-6",
+      "label": "Opus 5.6 (about 6 cents a workout)"
      },
      {
       "value": "claude-haiku-5-5",
@@ -1089,7 +1089,7 @@
       }
      ],
      "ps": "The pull-up machine and I have reached an understanding. It helps you less; I polish it more.",
-     "model": "claude-sonnet-5-5",
+     "model": "claude-sonnet-5-6",
      "fallback": false
     }
    },
@@ -1189,7 +1189,7 @@
       }
      ],
      "ps": "7:12 PM ET, Your Grace. I have rung every bell in the house, including the one in the attic. The neighbours have been informed.",
-     "model": "claude-sonnet-5-5",
+     "model": "claude-sonnet-5-6",
      "fallback": false
     }
    },
@@ -1338,7 +1338,7 @@
      }
     ],
     "ps": "7:12 PM ET, Your Grace. I have rung every bell in the house, including the one in the attic. The neighbours have been informed.",
-    "model": "claude-sonnet-5-5",
+    "model": "claude-sonnet-5-6",
     "fallback": false
    }
   },
@@ -1411,7 +1411,7 @@
     }
    ],
    "ps": "7:12 PM ET, Your Grace. I have rung every bell in the house, including the one in the attic. The neighbours have been informed.",
-   "model": "claude-sonnet-5-5",
+   "model": "claude-sonnet-5-6",
    "fallback": false
   }
  },
@@ -1504,7 +1504,7 @@
     "question": "Why has my seated row stalled, and what would you change?",
     "answer": "Your Grace, I went back through every row you have logged before answering.\n\nYou reached 130 lb on Sep 12 and have done it seven times since, always for 8 or 9, never 10. The weight is not the trouble; the order and the rest are. The row comes straight after the pull-ups, when your back is already tired, and the timer says about a minute between sets.\n\nI would change three things, in this order. Rest two full minutes between sets. Do the row first on the days it appears, before the pull-ups. And if all three sets still won't reach 10 in a fortnight, step back to 120 lb for 3 × 10 for two weeks, then return to 130 lb. I have written the last of these up for your approval under Awaiting.",
     "answered_et": "Sun Oct 25, 9:13 PM ET",
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "careful": true,
     "status": "answered"
    }
@@ -1521,7 +1521,7 @@
     "period_end": "2026-09-30",
     "written": "2026-10-01T14:41:00+00:00",
     "written_et": "Thu Oct 1, 10:41 AM ET",
-    "model": "claude-opus-5-5",
+    "model": "claude-opus-5-6",
     "status": "written",
     "title": "Your Grace",
     "numbers": {
@@ -1695,7 +1695,7 @@
   "period_end": "2026-10-26",
   "written": "",
   "written_et": "",
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "status": "written",
   "title": "Your Grace",
   "numbers": {

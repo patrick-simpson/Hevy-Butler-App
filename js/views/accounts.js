@@ -160,7 +160,7 @@ export function renderAccounts(ctx) {
   }
 
   page.append(h("p", { class: "fineprint acc-fine" },
-    "The figures are the butler's own sums from Hevy. The review is written by Claude Opus 5.5, thinking hard, "
+    "The figures are the butler's own sums from Hevy. The review is written by Claude Opus 5.6, thinking hard, "
     + `${COST} a statement. Nothing here changes a routine; the Hevy Trainer settings are for you to change, should you agree. `
     + (ctx.demo ? "In the sample household the accounts are invented and nothing is sent." : "Each statement runs on GitHub, like his rounds.")));
 
@@ -223,8 +223,7 @@ function statement(ctx, acc, no, { main = false } = {}) {
   if (lifts) block.append(lifts);
 
   block.append(h("p", { class: "acc-foot" },
-    acc.model && /opus/i.test(acc.model) ? h("span", null, "Reviewed by Claude Opus 5.5")
-      : acc.model ? h("span", null, `Reviewed by ${text(acc.model)}`)
+    acc.model ? h("span", null, `Reviewed by ${modelName(acc.model)}`)
         : figured ? h("span", null, "Figures from Hevy") : null,
     h("span", { class: "acc-foot-sign" }, "Your obedient servant, the Butler")));
 
@@ -549,4 +548,10 @@ export function accountsLine(ctx, latest) {
       h("span", { class: "acc-line-arrow", "aria-hidden": "true" }, "→"));
   }
   return null;
+}
+
+/** "claude-opus-5-5" -> "Claude Opus 5.5", so an old review keeps the name of the model that wrote it. */
+function modelName(id) {
+  const m = /^claude-([a-z]+)-(\d+)-(\d{1,2})(?!\d)/.exec(text(id));
+  return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}` : text(id);
 }
