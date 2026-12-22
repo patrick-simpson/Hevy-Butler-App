@@ -8,6 +8,7 @@ import { toDate, stampET, ago, dayKeyET, shortDayET, yearET, calendarDaysET } fr
 import { fullReport, reportNullState, targetText } from "./report.js";
 import { accountsLine } from "./accounts.js";
 import { latestWritten, freshenAccounts } from "../accounts.js";
+import { fold } from "../motion.js";
 
 const STATUSES = ["climbing", "stalled", "slipping"];
 const SHOW_FIRST = 8;          // of the "Earlier" group
@@ -21,7 +22,7 @@ export function renderLedger(ctx) {
   const title = ctx.title;
   const g = greeting(title, data);
 
-  const page = h("div", { class: "page ledger" });
+  const page = h("div", { class: "page ledger", dataset: { part: "ledger", view: data ? "ready" : "waiting" } });
 
   const updated = toDate(data && data.updated);
   page.append(h("header", { class: "greeting" },
@@ -288,7 +289,7 @@ function bestCaption(lift) {
 }
 
 function liftsBlock(ctx, data, model) {
-  const section = h("section", { class: "section lifts", "aria-labelledby": "lifts-h" },
+  const section = h("section", { class: "section lifts", id: "lifts", "aria-labelledby": "lifts-h" },
     h("h2", { id: "lifts-h", class: "section-label" }, "The lifts"));
 
   if (!model.lifts.length) {
@@ -313,8 +314,10 @@ function liftsBlock(ctx, data, model) {
   section.append(filterRow);
 
   const shown = model.lifts.filter((m) => view.filter === "all" || m.shown === view.filter);
+  const lists = h("div", { class: "lift-groups", id: "lift-groups", dataset: { part: "lifts", view: view.filter } });
+  section.append(lists);
   if (!shown.length) {
-    section.append(h("p", { class: "meta" }, "None of those at present."));
+    lists.append(h("p", { class: "meta" }, "None of those at present."));
     return section;
   }
 
@@ -330,20 +333,22 @@ function liftsBlock(ctx, data, model) {
     if (!members.length) continue;
     if (key === "resting") {
       const open = view.resting || view.filter === "resting";
-      section.append(h("h3", { class: "group-head" },
+      lists.append(h("h3", { class: "group-head" },
         h("button", {
           type: "button", id: "lifts-resting", class: "group-toggle",
           "aria-expanded": open ? "true" : "false", "aria-controls": "lifts-resting-list",
           onclick: () => { view.resting = !view.resting; ctx.render(); },
         }, `${label} (${members.length})`, h("span", { class: "group-hint" }, open ? " hide" : " show"))));
-      if (open) section.append(liftList(ctx, members, "lifts-resting-list"));
+      if (open) lists.append(fold("resting", liftList(ctx, members, "lifts-resting-list")));
       continue;
     }
-    section.append(h("h3", { class: "group-head" }, label));
-    const visible = key === "earlier" && !view.showAll ? members.slice(0, SHOW_FIRST) : members;
-    section.append(liftList(ctx, visible));
-    if (visible.length < members.length) {
-      section.append(h("div", { class: "actions" },
+    lists.append(h("h3", { class: "group-head" }, label));
+    const first = key === "earlier" ? members.slice(0, SHOW_FIRST) : members;
+    const rest = members.slice(first.length);
+    lists.append(liftList(ctx, first));
+    if (rest.length && view.showAll) lists.append(fold("earlier-rest", liftList(ctx, rest)));
+    else if (rest.length) {
+      lists.append(h("div", { class: "actions" },
         h("button", { type: "button", id: "show-all-lifts", class: "btn btn-quiet", onclick: () => { view.showAll = true; ctx.render(); } },
           `Show all ${members.length} earlier lifts`)));
     }
@@ -389,7 +394,7 @@ function liftEntry(ctx, m) {
     h("div", { class: "margin" }, mark),
     h("div", { class: "body" },
       h("h3", { class: "lift-title" }, row),
-      open ? liftDetail(ctx, m, id, parts, assisted) : null));
+      open ? fold(id, liftDetail(ctx, m, id, parts, assisted)) : null));
 }
 
 function liftDetail(ctx, m, id, parts, assisted) {
@@ -424,7 +429,7 @@ function liftDetail(ctx, m, id, parts, assisted) {
     charted ? liftChart(lift) : null,
     charted && assisted ? h("p", { class: "chart-caption" }, "Machine assistance, in lb. Drawn upside down: up the page means less help, which is progress.") : null,
     toggle ? h("div", { class: "lift-more" }, toggle) : null,
-    showSessions && toggle ? sessionTable(lift, sessions, `${id}-s`) : null,
+    showSessions && toggle ? fold(`${id}-s`, sessionTable(lift, sessions, `${id}-s`)) : null,
   );
 }
 

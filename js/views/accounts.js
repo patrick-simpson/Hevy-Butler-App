@@ -6,6 +6,7 @@
 // ../accounts.js.
 
 import { h, s, arrows, prefersReducedMotion } from "../dom.js";
+import { fold } from "../motion.js";
 import {
   accState, freshenAccounts, loadAccounts, askToConfirm, requestAccounts, accountsWaitLine, writtenAt, hasFigures, COST,
 } from "../accounts.js";
@@ -381,7 +382,7 @@ function liftsFold(ctx, acc, id) {
   const key = `${id}|${acc.id || acc.request_id || ""}`;
   const details = h("details", { class: "acc-lifts", id: `${id}-lifts`, open: view.lifts.has(key) },
     h("summary", null, h("span", { class: "acc-fold-name" }, `Every lift, first to last (${xs.length})`)),
-    h("ol", { class: "acc-lift-list" }, xs.map((l) => {
+    fold(`${id}-lifts`, h("ol", { class: "acc-lift-list" }, xs.map((l) => {
       const st = text(l.status).toLowerCase();
       const known = ["climbing", "stalled", "slipping"].includes(st) ? st : "new";
       const from = setParts(l.start);
@@ -395,7 +396,7 @@ function liftsFold(ctx, acc, id) {
           h("span", { class: "acc-arrow-to" }, h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "visually-hidden" }, " to ")),
           h("span", { class: "acc-to" }, to.set || "—", to.rpe ? h("span", { class: "acc-rpe" }, ` RPE ${to.rpe}`) : null),
           isNum(l.sessions) ? h("span", { class: "acc-lift-n" }, ` · ${l.sessions} session${l.sessions === 1 ? "" : "s"}`) : null));
-    })));
+    }))));
   details.addEventListener("toggle", () => { if (details.open) view.lifts.add(key); else view.lifts.delete(key); });
   return details;
 }
@@ -416,11 +417,16 @@ function earlierFold(ctx, acc, no) {
       h("span", { class: "acc-fold-meta num" },
         [failed ? "not written" : (isMonthly(acc) ? "" : "on request"), writtenText(acc).replace(/,\s*\d{1,2}:\d{2}\s*[AP]M\s*ET$/, "")].filter(Boolean).join(" · ")),
       !failed && acc.headline ? h("span", { class: "acc-fold-headline" }, prose(text(acc.headline))) : null));
-  if (details.open) details.append(statement(ctx, acc, no));
+  // Written out only when first wanted: just before it opens.
+  const write = () => {
+    if (!details.querySelector(".acc-statement")) details.append(fold(`acc-fold-${no}`, statement(ctx, acc, no)));
+  };
+  if (details.open) write();
+  details.querySelector("summary").addEventListener("click", write);
   details.addEventListener("toggle", () => {
     if (details.open) {
       view.opened.add(key);
-      if (!details.querySelector(".acc-statement")) details.append(statement(ctx, acc, no));
+      write();
     } else {
       view.opened.delete(key);
     }

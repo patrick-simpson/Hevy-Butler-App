@@ -1,6 +1,7 @@
 // First open: the butler introduces himself, offers a look around or a proper connection.
 
 import { h } from "../dom.js";
+import { fold } from "../motion.js";
 import { DEFAULT_REPO, store } from "../store.js";
 import { liveClient } from "../github.js";
 
@@ -119,7 +120,7 @@ export function renderWelcome(ctx, startLive, startDemo) {
         form,
         h("details", { class: "howto" },
           h("summary", null, "How to make the key (two minutes)"),
-          steps,
+          fold("howto", steps),
         ),
       ),
     ),

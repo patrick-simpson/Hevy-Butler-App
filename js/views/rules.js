@@ -7,6 +7,7 @@ import { explain } from "../github.js";
 import { toDate, ago, clockET } from "../time.js";
 import { fmtNum } from "../charts.js";
 import { compactReport } from "./report.js";
+import { glideBar, dropBar } from "../motion.js";
 
 let bundledSchema = null;
 let bundledLoading = false;
@@ -21,6 +22,7 @@ const state = {
   fileLoading: false,
   saving: false,
   saveNote: null,    // {tone, text}
+  savedAt: 0,        // when the last save landed: the bar stays in view a moment to say so
   run: null,         // latest workflow run
   runError: null,
   runFetchedAt: 0,
@@ -29,7 +31,7 @@ const state = {
 function reset(ctx) {
   Object.assign(state, {
     client: ctx.client, draft: null, on: new Set(), off: new Set(), file: null, fileAt: 0, fileLoading: false,
-    saving: false, saveNote: null, run: null, runError: null, runFetchedAt: 0,
+    saving: false, saveNote: null, savedAt: 0, run: null, runError: null, runFetchedAt: 0,
   });
 }
 
@@ -199,7 +201,11 @@ function syncSaveBar() {
   const dirty = isDirty();
   const bar = document.getElementById("save-bar");
   if (!bar) return;
+  const was = bar.getBoundingClientRect().top;
+  const wasDirty = bar.classList.contains("is-dirty");
   bar.classList.toggle("is-dirty", dirty);
+  bar.classList.remove("is-saved");
+  if (wasDirty !== dirty) glideBar(bar, was);
   const note = document.getElementById("save-state");
   if (note && !state.saveNote) note.textContent = dirty ? "You have unsaved changes." : "Everything is as written.";
   const btn = document.getElementById("save-btn");
@@ -368,10 +374,21 @@ function saveBlock(ctx) {
     type: "button", id: "undo-btn", class: "btn btn-quiet", hidden: !dirty || state.saving,
     onclick: () => { state.draft = null; state.on.clear(); state.off.clear(); state.saveNote = null; ctx.render(); },
   }, "Undo my changes");
-  return h("section", { id: "save-bar", class: ["save-bar", dirty ? "is-dirty" : ""] },
+  const saved = !dirty && !state.saving && Date.now() - state.savedAt < SAVED_FOR;
+  return h("section", { id: "save-bar", class: ["save-bar", dirty ? "is-dirty" : "", state.saving ? "is-saving" : "", saved ? "is-saved" : ""] },
+    saved ? h("span", { class: "save-stamp", "aria-hidden": "true", dataset: { stamp: `saved-${state.savedAt}` } }, "Saved") : null,
     h("p", { class: "save-state", id: "save-state", role: "status" },
       state.saveNote ? state.saveNote.text : dirty ? "You have unsaved changes." : "Everything is as written."),
     h("div", { class: "actions" }, btn, undo));
+}
+
+const SAVED_FOR = 2600;
+
+/** The bar has said its piece: back to the foot of the page with it. */
+function putBarAway(savedAt) {
+  const bar = document.getElementById("save-bar");
+  if (state.savedAt !== savedAt || !bar || !bar.classList.contains("is-saved")) return;
+  dropBar(bar, (gone) => bar.classList.toggle("is-saved", !gone));
 }
 
 async function save(ctx) {
@@ -388,9 +405,9 @@ async function save(ctx) {
   const changes = { ...(state.draft || {}) };
   const toggles = { on: [...state.on], off: [...state.off] };
   state.saving = true;
-  ctx.render();
+  ctx.render();     // the save bar shows the pen at work, right where he pressed
   try {
-    const merged = await ctx.withLoading(ctx.client.saveSettings(changes, toggles));
+    const merged = await ctx.client.saveSettings(changes, toggles);
     // Show the new rules straight away; the butler's next round confirms them.
     if (merged) {
       state.file = { json: merged };
@@ -418,7 +435,10 @@ async function save(ctx) {
         ? "Saved (in the sample household, so nothing was really sent)."
         : `Saved, ${ctx.title}. The butler follows the new rules from his next round (tap Sync to start one now).`,
     };
-    ctx.slip(`The house rules are updated, ${ctx.title}.`, { ms: 3000 });
+    state.savedAt = Date.now();
+    setTimeout(putBarAway, SAVED_FOR, state.savedAt);
+    // On this page the save bar says so itself; the slip would only cover it.
+    if (document.body.dataset.route !== "rules") ctx.slip(`The house rules are updated, ${ctx.title}.`, { ms: 3000 });
   } catch (err) {
     state.saveNote = { tone: "bad", text: `Not saved. ${explain(err, ctx.client.repo)}` };
   } finally {

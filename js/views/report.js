@@ -5,6 +5,7 @@
 
 import { h, arrows } from "../dom.js";
 import { toDate, stampET } from "../time.js";
+import { fold } from "../motion.js";
 
 const ADVICE_FIRST = 2;     // advice shown before "more"
 
@@ -115,15 +116,15 @@ function adviceList(ctx, report, key) {
   const xs = list(report.advice).filter((a) => a && (a.text || a.lift));
   if (!xs.length) return null;
   const open = view.adviceOpen.has(key);
-  const shown = open ? xs : xs.slice(0, ADVICE_FIRST);
-  const more = xs.length - shown.length;
+  const more = xs.length - ADVICE_FIRST;
   const id = `report-advice-${key.replace(/[^\w-]/g, "")}`;
-  return h("div", { class: "report-part report-advice" },
+  const piece = (a) => h("li", null,
+    a.lift ? h("span", { class: "advice-lift" }, text(a.lift)) : null,
+    h("span", { class: "advice-text" }, arrows(text(a.text))));
+  return h("div", { class: "report-part report-advice", id: `${id}-part` },
     h("p", { class: "report-label" }, "The butler advises"),
-    h("ul", { class: "advice-list", id }, shown.map((a) => h("li", null,
-      a.lift ? h("span", { class: "advice-lift" }, text(a.lift)) : null,
-      h("span", { class: "advice-text" }, arrows(text(a.text))),
-    ))),
+    h("ul", { class: "advice-list", id }, xs.slice(0, ADVICE_FIRST).map(piece)),
+    open && xs.length > ADVICE_FIRST ? fold(id, h("ul", { class: "advice-list" }, xs.slice(ADVICE_FIRST).map(piece))) : null,
     xs.length > ADVICE_FIRST ? h("button", {
       type: "button", class: "link-btn report-more", id: `${id}-more`,
       "aria-expanded": open ? "true" : "false", "aria-controls": id,

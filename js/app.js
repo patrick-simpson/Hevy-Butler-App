@@ -4,6 +4,7 @@
 window.LEDGER_BUILD = "ledger-v13";
 
 import { h, mount, clear, buzz, prefersReducedMotion } from "./dom.js";
+import { takeLeaf, turnLeaf, before, after, arrived, setupDetails } from "./motion.js";
 import { store } from "./store.js";
 import { liveClient, explain, explainStart, mergeSettings } from "./github.js";
 import { demoClient } from "./demo.js";
@@ -97,22 +98,60 @@ function nextLoadingLine() {
   const line = loadingLine(ctx.title, store.lastLine);
   store.lastLine = line.index;
   $("loading").textContent = line.text;
+  if (pushed) pushPage();
 }
 
-/** Shows a loading line until the returned function is called. */
+// The loading line is a slip of paper drawn out from under the masthead. At the
+// top of the page the page makes room for it by gliding down; further along, the
+// slip simply lies over it. Nothing on the page is laid out again either way.
+let pushed = false;
+let pulling = 0;
+let showTimer = null;
+let hideTimer = null;
+const SHOW_AFTER = 140;     // a quick answer needs no announcement
+
+function pushPage() {
+  const main = $("main");
+  const y = pulling || (pushed ? $("loading").offsetHeight : 0);
+  main.classList.toggle("is-pulled", pulling > 0);
+  main.style.translate = y ? `0 ${Math.round(y)}px` : "";
+}
+
+function showLoading() {
+  const bar = $("loading");
+  clearTimeout(hideTimer);
+  if (bar.hidden) nextLoadingLine();
+  bar.hidden = false;
+  void bar.offsetHeight;
+  bar.classList.add("is-in");
+  // (A save bar held at the foot of the screen would be pushed out of sight.)
+  pushed = window.scrollY < 40 && !document.querySelector(".save-bar.is-dirty");
+  pushPage();
+}
+
+function hideLoading() {
+  const bar = $("loading");
+  clearTimeout(showTimer);
+  bar.classList.remove("is-in");
+  pushed = false;
+  pushPage();
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { if (!bar.classList.contains("is-in")) bar.hidden = true; }, 260);
+}
+
+/** Shows a loading line (if the wait is long enough to notice) until the returned function is called. */
 function holdLoading() {
   loadingDepth += 1;
-  const bar = $("loading");
   if (loadingDepth === 1) {
-    nextLoadingLine();
-    bar.hidden = false;
+    clearTimeout(showTimer);
+    showTimer = setTimeout(showLoading, SHOW_AFTER);
   }
   let released = false;
   return () => {
     if (released) return;
     released = true;
     loadingDepth -= 1;
-    if (loadingDepth === 0) bar.hidden = true;
+    if (loadingDepth === 0) hideLoading();
   };
 }
 
@@ -435,19 +474,29 @@ function render() {
   lastRoute = route;
   if (!ctx.client || route === "welcome") {
     if (ctx.client && route === "welcome") { ctx.navigate("ledger"); return; }
+    const leaf = moved ? takeLeaf(main) : null;
+    const from = document.body.dataset.route;
     document.body.dataset.route = "welcome";
     updateChrome();
     mount(main, renderWelcome(ctx, startLive, startDemo));
+    if (moved) window.scrollTo(0, 0);
+    turnLeaf(main, leaf, from, "welcome");
     return;
   }
   const focusId = document.activeElement && document.activeElement.id;
   const view = ROUTES[route] || renderLedger;
+  const from = document.body.dataset.route;
+  const page = view(ctx);
+  const leaf = moved ? takeLeaf(main) : null;
+  const was = moved ? null : before(main);
   document.body.dataset.route = ROUTES[route] ? route : "ledger";
   updateChrome();
-  mount(main, view(ctx));
+  mount(main, page);
   renderFolio();
   if (moved) {
     window.scrollTo(0, 0);
+    turnLeaf(main, leaf, from, document.body.dataset.route);
+    arrived(main);
   } else if (focusId && focusId !== "main") {
     const again = document.getElementById(focusId);
     if (again && main.contains(again)) again.focus({ preventScroll: true });
@@ -460,6 +509,17 @@ function render() {
     tab.classList.toggle("is-active", on);
     if (on) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
   }
+  moveRibbon();
+  after(main, was);
+}
+
+/** The ribbon that marks the open section slides along the index tabs to it. */
+function moveRibbon() {
+  const ribbon = $("ribbon");
+  const tabs = [...document.querySelectorAll(".tab")];
+  const at = tabs.findIndex((t) => t.classList.contains("is-active"));
+  ribbon.classList.toggle("is-away", at < 0);
+  if (at >= 0) ribbon.style.transform = `translateX(${at * 100}%)`;
 }
 
 function renderFolio() {
@@ -580,22 +640,42 @@ function setupPull() {
   let pulled = 0;
   window.addEventListener("touchstart", (e) => {
     if (window.scrollY > 0 || !ctx.client || document.body.dataset.route === "welcome") { startY = null; return; }
+    if (e.touches.length > 1) { startY = null; return; }
     startY = e.touches[0].clientY;
     pulled = 0;
   }, { passive: true });
+  // The page follows the finger, more and more reluctantly.
+  const follow = () => {
+    if (prefersReducedMotion()) return;
+    pulling = pulled > 12 ? 74 * (1 - Math.exp(-(pulled - 12) / 95)) : 0;
+    pushPage();
+  };
+  const letGo = () => {
+    startY = null;
+    ind.hidden = true;
+    if (!pulling) return;
+    pulling = 0;
+    pushPage();
+  };
   window.addEventListener("touchmove", (e) => {
     if (startY === null) return;
     pulled = Math.max(0, e.touches[0].clientY - startY);
     if (pulled > 12) {
       ind.hidden = false;
-      ind.textContent = pulled > 80 ? "Let go, and I shall fetch the ledger." : "Pull a little further…";
+      const ready = pulled > 80;
+      if (ready !== ind.classList.contains("is-ready") || !ind.textContent) {
+        ind.classList.toggle("is-ready", ready);
+        ind.textContent = ready ? "Let go, and I shall fetch the ledger." : "Pull a little further…";
+        if (ready) buzz(8);
+      }
     }
+    follow();
   }, { passive: true });
   window.addEventListener("touchend", () => {
     if (startY !== null && pulled > 80) refresh();
-    startY = null;
-    ind.hidden = true;
+    letGo();
   });
+  window.addEventListener("touchcancel", letGo);
 }
 
 // ------------------------------------------------------------------ boot --
@@ -603,6 +683,7 @@ function setupPull() {
 function boot() {
   setupHat();
   setupPull();
+  setupDetails($("main"));
   $("sync").addEventListener("click", () => startRound("sync"));
   $("leave-demo").addEventListener("click", () => ctx.leave());
   // A tap on the slip puts it away (a tap on its link still opens the link).

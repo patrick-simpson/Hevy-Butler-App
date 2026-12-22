@@ -3,6 +3,7 @@
 // ones are folded away by number. The sending and waiting live in ../ask.js.
 
 import { h, prefersReducedMotion } from "../dom.js";
+import { fold } from "../motion.js";
 import { askState, loadConversation, sendQuestion, setFresh, setCareful, MAX_QUESTION } from "../ask.js";
 import { waitingLine } from "../eggs.js";
 import { store } from "../store.js";
@@ -342,7 +343,7 @@ function earlierConversation(ctx, g) {
       h("span", { class: "ask-fold-name" }, `Conversation No. ${g.no}`),
       h("span", { class: "ask-fold-meta num" }, [`${n} letter${n === 1 ? "" : "s"}`, span].filter(Boolean).join(" · "))),
     h("p", { class: "ask-fold-first" }, `Began: “${String(g.messages[0].question || "").slice(0, 90)}${String(g.messages[0].question || "").length > 90 ? "…" : ""}”`),
-    h("ol", { class: "ask-list" }, g.messages.map((m) => exchange(ctx, m, { compact: true }))));
+    fold(`ask-conv-${g.no}`, h("ol", { class: "ask-list" }, g.messages.map((m) => exchange(ctx, m, { compact: true })))));
   details.addEventListener("toggle", () => { if (details.open) opened.add(g.no); else opened.delete(g.no); });
   return details;
 }

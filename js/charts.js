@@ -1,7 +1,7 @@
 // Small hand-built SVG charts, drawn like pen work in a ledger.
 // Text inside the SVG is set with textContent only.
 
-import { s } from "./dom.js";
+import { h, s } from "./dom.js";
 import { toDate, shortDayET, yearET } from "./time.js";
 
 const W = 320;
@@ -37,7 +37,9 @@ export function chartPoints(lift) {
  * lift: {title, unit, lower_is_better, best, sessions: [{iso, score, date}]}
  * Sessions are spaced evenly (one step per session, not by date), so a burst
  * of sessions never piles into a smudge; a long break shows as a dashed line.
- * Returns an <svg> element.
+ * Returns a <div> of layers, one over the other on the same scale: the ruled
+ * paper with its figures, the ink, and the mark on the best. Kept apart so that
+ * motion.js can uncover the ink without redrawing any of it.
  */
 export function liftChart(lift) {
   const pts = chartPoints(lift);
@@ -51,7 +53,13 @@ export function liftChart(lift) {
     preserveAspectRatio: "xMidYMid meet",
   });
 
-  if (pts.length === 0) return svg;
+  const layer = () => s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", "aria-hidden": "true", preserveAspectRatio: "xMidYMid meet" });
+  const ink = layer();
+  const mark = layer();
+  mark.classList.add("chart-mark");
+  const wrap = h("div", { class: "chart-wrap" }, svg, h("div", { class: "chart-pane" }, ink), mark);
+
+  if (pts.length === 0) return wrap;
 
   let vMin = Math.min(...pts.map((p) => p.v));
   let vMax = Math.max(...pts.map((p) => p.v));
@@ -115,12 +123,12 @@ export function liftChart(lift) {
     }
     runs.push(run);
     for (const i of gaps) {
-      svg.append(s("path", { d: `M${at(i - 1)} L${at(i)}`, class: "chart-gap" }));
+      ink.append(s("path", { d: `M${at(i - 1)} L${at(i)}`, class: "chart-gap" }));
     }
     for (const r of runs) {
       if (r.length < 2) continue;
       const d = r.map((i, k) => `${k ? "L" : "M"}${at(i)}`).join(" ");
-      svg.append(
+      ink.append(
         s("path", { d, class: "chart-ink-ghost", transform: "translate(0.6,0.8)" }),
         s("path", { d, class: "chart-ink" }),
       );
@@ -135,7 +143,7 @@ export function liftChart(lift) {
   pts.forEach((p, i) => {
     const isBest = i === bestIdx;
     const isLast = i === pts.length - 1;
-    svg.append(s("circle", {
+    ink.append(s("circle", {
       cx: x(i), cy: y(p.v), r: isBest ? 3.6 : 2.6,
       class: isBest ? "chart-dot best" : isLast ? "chart-dot last" : "chart-dot",
     }));
@@ -146,9 +154,9 @@ export function liftChart(lift) {
     const by = y(pts[bestIdx].v);
     const anchor = bx > W - PAD.r - 18 ? "end" : bx < PAD.l + 18 ? "start" : "middle";
     const dx = anchor === "end" ? 4 : anchor === "start" ? -4 : 0;
-    svg.append(s("text", { x: bx + dx, y: by - 8, class: "chart-best", "text-anchor": anchor, text: "best" }));
+    mark.append(s("text", { x: bx + dx, y: by - 8, class: "chart-best", "text-anchor": anchor, text: "best" }));
   }
-  return svg;
+  return wrap;
 }
 
 function chartLabel(lift, pts) {
