@@ -1,6 +1,6 @@
 // The butler's private habits. Not documented. Not discussed.
 
-import { h, s, buzz, prefersReducedMotion } from "./dom.js";
+import { h, buzz, prefersReducedMotion } from "./dom.js";
 import { hourET, toDate, daysBetween, calendarDaysET, stampET, longDayET } from "./time.js";
 
 // ---------------------------------------------------------------- titles --
@@ -189,40 +189,12 @@ export function resignationLetter(title, onClose) {
 
 // --------------------------------------------------------------- the seal --
 
-/** A red wax seal with a top hat pressed into it. */
+/**
+ * A red wax seal with a top hat pressed into it. The picture reads "Approved".
+ */
 export function waxSeal(label = "Approved") {
-  const id = `seal${Math.random().toString(36).slice(2, 8)}`;
-  // A wobbly, blobby outline: wax never sets perfectly round.
-  const blob = [];
-  const n = 22;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const r = 46 + (i % 2 ? 3.2 : -1.2) + Math.sin(i * 1.7) * 1.6;
-    blob.push(`${(60 + Math.cos(a) * r).toFixed(1)},${(60 + Math.sin(a) * r).toFixed(1)}`);
-  }
-  const svg = s("svg", { viewBox: "0 0 120 120", class: "seal-svg", "aria-hidden": "true" },
-    s("defs", null,
-      s("radialGradient", { id: `${id}g`, cx: "40%", cy: "35%", r: "70%" },
-        s("stop", { offset: "0", "stop-color": "#b8343a" }),
-        s("stop", { offset: "0.6", "stop-color": "#8f1d22" }),
-        s("stop", { offset: "1", "stop-color": "#6b1216" }),
-      ),
-      s("path", { id: `${id}arc`, d: "M24,60 a36,36 0 1,1 72,0" }),
-    ),
-    s("polygon", { points: blob.join(" "), fill: `url(#${id}g)` }),
-    s("circle", { cx: 60, cy: 60, r: 33, class: "seal-ring" }),
-    s("circle", { cx: 60, cy: 60, r: 31.5, class: "seal-ring-hi" }),
-    // the top hat, pressed in
-    s("g", { class: "seal-hat", transform: "translate(60 66)" },
-      s("path", { d: "M-11,-2 L-9.5,-22 Q0,-25 9.5,-22 L11,-2 Z" }),
-      s("path", { d: "M-19,0 Q0,-6 19,0 Q0,5 -19,0 Z" }),
-      s("path", { class: "seal-band", d: "M-10.6,-7 L10.6,-7 L10.9,-3.2 L-10.9,-3.2 Z" }),
-    ),
-    s("text", { class: "seal-word" },
-      s("textPath", { href: `#${id}arc`, startOffset: "50%", "text-anchor": "middle", text: label.toUpperCase() }),
-    ),
-  );
-  return h("div", { class: "seal", role: "img", "aria-label": `Sealed: ${label}` }, svg);
+  return h("div", { class: "seal", role: "img", "aria-label": `Sealed: ${label}` },
+    h("img", { class: "seal-img", src: "./img/seal.webp", width: 400, height: 400, alt: "", decoding: "sync" }));
 }
 
 // ------------------------------------------------------------- the folio --

@@ -25,6 +25,7 @@ export function renderAwaiting(ctx) {
     polls.clear();
     Object.assign(state, { list: null, error: null, loading: false, attending: {}, freshSeal: null, loadedAt: 0, client: ctx.client });
   }
+  sealAhead();
   const page = h("div", { class: "page awaiting" },
     h("header", { class: "page-head" },
       h("p", { class: "eyebrow" }, "Section II"),
@@ -38,6 +39,14 @@ export function renderAwaiting(ctx) {
   if (!state.loading && Date.now() - state.loadedAt > 30000) load(ctx);
   resumePending(ctx);
   return page;
+}
+
+/** Fetch the seal's picture now, so it is there the moment "Approve" is pressed. */
+let sealReady = null;
+function sealAhead() {
+  if (sealReady) return;
+  sealReady = new Image();
+  sealReady.src = "./img/seal.webp";
 }
 
 async function load(ctx) {
