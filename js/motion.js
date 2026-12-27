@@ -331,7 +331,9 @@ export function after(main, snap) {
     const was = snap.views.get(el.dataset.part);
     if (was !== undefined && was !== el.dataset.view) el.animate([{ opacity: 0.1 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
   }
-  const fresh = [...main.querySelectorAll(ARRIVALS)].filter((el) => !snap.ids.has(el.id || el.className));
+  // (A reply takes the place of the question that was waiting: only the letter is
+  // laid down, by its own style, so the question above it doesn't blink.)
+  const fresh = [...main.querySelectorAll(ARRIVALS)].filter((el) => !snap.ids.has(el.id || el.className) && !el.querySelector(".is-arriving"));
   if (fresh.length <= 2) fresh.forEach(layDown);
   for (const el of main.querySelectorAll("[data-stamp]")) if (!snap.stamps.has(el.dataset.stamp)) press(el);
 

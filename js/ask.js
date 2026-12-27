@@ -15,7 +15,8 @@
 
 import { buzz } from "./dom.js";
 import { store } from "./store.js";
-import { explain, explainAsk } from "./github.js";
+import { explain, explainAsk, neverStarted, NOT_STARTED } from "./github.js";
+import { waitingLine, SUMMONED, BLOTTING } from "./eggs.js";
 
 export const MAX_QUESTION = 1000;
 const LIMIT = 4 * 60 * 1000;          // no run found by four minutes: stop waiting (it may never have started)
@@ -38,6 +39,7 @@ export const askState = {
   note: null,           // how the last question went, when it didn't simply arrive: {tone, text, link}
   draft: "",            // the question being written (kept while you look at other pages)
   lostAsk: null,        // ask_id of a question the app stopped watching while it might still be answered
+  onPhase: null,        // set by the page: moves the desk and the words on without redrawing the page
   justAnswered: null,   // ask_id of an answer that has just arrived (the page scrolls to it)
 };
 
@@ -62,6 +64,34 @@ function persistPending() {
 function persistFresh() {
   if (askState.client && askState.client.demo) return;
   store.askFresh = askState.fresh;
+}
+
+/**
+ * What the butler says while he writes. The line belongs to the question, not to
+ * the drawing of the page, so redrawing the page never changes it mid-sentence;
+ * only the page's own slow timer asks for the next one.
+ */
+export function waitLine(ctx, { next = false } = {}) {
+  const p = askState.pending;
+  if (!p) return "";
+  if (p.phase === "sending") return `Ringing for him, ${ctx.title}…`;
+  if (p.phase === "waiting") return SUMMONED.replaceAll("{t}", ctx.title);
+  if (p.phase === "fetching") return BLOTTING.replaceAll("{t}", ctx.title);
+  if (next || !p.line) {
+    const line = waitingLine(ctx.title, store.lastWaitLine);
+    store.lastWaitLine = line.index;
+    p.line = line.text;
+  }
+  return p.line;
+}
+
+/** On to the next stage. The page moves its desk along; nothing is rebuilt. */
+function setPhase(p, phase) {
+  if (p.phase === phase) return;
+  // Slow is still writing: the pen carries on where it is.
+  if (phase !== "slow" && !(p.phase === "sending" && phase === "waiting")) p.phaseAt = Date.now();
+  p.phase = phase;
+  if (askState.onPhase && onAskPage()) askState.onPhase(p);
 }
 
 function onAskPage() {
@@ -94,7 +124,7 @@ export function bindAsk(ctx) {
       if (Date.now() - (Number(p.at) || 0) > FORGET_AFTER) {
         store.setPendingAsk(null);
       } else {
-        askState.pending = { ...p, phase: "waiting" };
+        askState.pending = { ...p, phase: "waiting", phaseAt: Date.now() };
       }
     } else if (p) {
       store.setPendingAsk(null);
@@ -114,7 +144,12 @@ export async function loadConversation(ctx, { quiet = false } = {}) {
   if (!client || typeof client.conversation !== "function") return false;
   askState.loading = true;
   askState.triedAt = Date.now();
-  rerender(ctx);
+  // Redraw only when there is something new to show: a redraw under his thumbs
+  // interrupts typing, and the letters are read several times over while waiting.
+  const shown = () => JSON.stringify([askState.convo, askState.convoError, askState.pending && askState.pending.ask_id, askState.note]);
+  const was = shown();
+  const first = !askState.convo;
+  if (first) rerender(ctx);     // "Fetching the letter book…"
   let ok = false;
   try {
     const convo = await (quiet ? client.conversation() : ctx.withLoading(client.conversation()));
@@ -131,7 +166,7 @@ export async function loadConversation(ctx, { quiet = false } = {}) {
   } finally {
     if (askState.client === client) askState.loading = false;
   }
-  rerender(ctx);
+  if (first || shown() !== was) rerender(ctx);
   return ok;
 }
 
@@ -207,8 +242,9 @@ export async function sendQuestion(ctx, raw) {
   const client = askState.client;
   const question = String(raw || "").trim().slice(0, MAX_QUESTION);
   if (!client || !question || askState.pending) return;
-  const p = { ask_id: makeAskId(), question, fresh: askState.fresh, careful: askState.careful, at: Date.now(), phase: "sending" };
+  const p = { ask_id: makeAskId(), question, fresh: askState.fresh, careful: askState.careful, at: Date.now(), phase: "sending", phaseAt: Date.now() };
   askState.pending = p;
+  askState.careful = false;   // for this one question only
   askState.note = null;
   askState.lostAsk = null;
   askState.draft = "";
@@ -225,17 +261,16 @@ export async function sendQuestion(ctx, raw) {
     if (askState.client !== client || askState.pending !== p) return;
     askState.pending = null;
     persistPending();
+    askState.careful = p.careful;
     askState.draft = question;   // give the question back, so nothing has to be typed again
     askState.note = { tone: "bad", text: `Your question didn't reach the butler, ${ctx.title}. ${explainAsk(err, client.repo)}` };
     ctx.render();
     return;
   }
   if (askState.client !== client || askState.pending !== p) return;
-  p.phase = "waiting";
   if (p.fresh) { askState.fresh = false; persistFresh(); }
-  if (p.careful) askState.careful = false;   // for this one question only
   persistPending();
-  ctx.render();
+  setPhase(p, "waiting");
   follow(ctx, client, p);
 }
 
@@ -289,8 +324,9 @@ async function followInner(ctx, client, p) {
     // A run found but still queued or going: keep the question waiting (so a
     // second one can't be sent and jostle it) until the workflow's own limit.
     if (waited > (p.careful ? CAREFUL_LIMIT : HARD_LIMIT)) break;
-    const phase = run ? (waited > LIMIT ? "slow" : "running") : p.phase;
-    if (phase !== p.phase) { p.phase = phase; rerender(ctx); }
+    // Only once GitHub has truly set him to work is he shown writing.
+    if (run && waited > LIMIT) setPhase(p, "slow");
+    else if (run && run.status === "in_progress") setPhase(p, "running");
   }
   if (!mine()) return;
 
@@ -305,7 +341,15 @@ async function followInner(ctx, client, p) {
     askState.note = note;
     // Still being answered, perhaps: remember it, so the answer clears this note when it comes.
     askState.lostAsk = lost ? { ask_id: p.ask_id, question: p.question, careful: !!p.careful } : null;
-    ctx.render();
+    rerender(ctx);
+    if (!onAskPage()) ctx.slip(note.text, { tone: "warn", ms: 12000, link: { href: "#/ask", label: "Your question" } });
+  };
+  // Give the question back for re-sending, with "Think harder" if it was asked that way.
+  const giveBack = () => {
+    if (askState.draft) return "";
+    askState.draft = p.question;
+    if (p.careful) askState.careful = true;
+    return " Your words are back in the box below.";
   };
 
   if (errors >= 5) {
@@ -319,9 +363,16 @@ async function followInner(ctx, client, p) {
     return;
   }
 
+  // Turned away before he could begin: there is no letter to wait for.
+  if (await neverStarted(client, run)) {
+    if (!mine()) return;
+    letGo({ tone: "bad", link, stamp: "Undelivered", text: `Your question never reached the butler, ${t}. ${NOT_STARTED}${giveBack()}` });
+    return;
+  }
+  if (!mine()) return;
+
   // The run has finished: fetch his letter (GitHub can take a moment to serve the new file).
-  p.phase = "fetching";
-  rerender(ctx);
+  setPhase(p, "fetching");
   for (let attempt = 0; attempt < 4; attempt++) {
     if (attempt) await wait(client.demo ? 500 : 3000);
     if (!mine()) return;
@@ -330,15 +381,11 @@ async function followInner(ctx, client, p) {
   }
   if (!mine()) return;
   if (run.conclusion && run.conclusion !== "success") {
-    // Give the question back for re-sending, with "Think harder" if it was asked that way.
-    if (!askState.draft) {
-      askState.draft = p.question;
-      if (p.careful) askState.careful = true;
-    }
+    const back = giveBack();
     letGo({ tone: "bad", link,
       text: run.conclusion === "cancelled"
-        ? `The question was called off before he could answer, ${t}. Your words are back in the box below; do ring again.`
-        : `He couldn't finish answering, ${t} (the run ended with "${run.conclusion}"). Your words are back in the box below, should you care to ring again.` });
+        ? `The question was called off before he could answer, ${t}.${back} Do ring again.`
+        : `He couldn't finish answering, ${t} (the run ended with "${run.conclusion}").${back} Do ring again in a little while.` });
     return;
   }
   letGo({ tone: "warn", link,

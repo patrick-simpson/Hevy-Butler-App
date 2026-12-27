@@ -17,7 +17,7 @@
 
 import { buzz, prefersReducedMotion } from "./dom.js";
 import { store } from "./store.js";
-import { explain, explainAccounts } from "./github.js";
+import { explain, explainAccounts, neverStarted, NOT_STARTED } from "./github.js";
 import { toDate } from "./time.js";
 
 export const COST = "15 to 25¢";
@@ -332,6 +332,14 @@ async function followInner(ctx, client, p) {
         : `I couldn't see the butler start on the accounts, ${t}. GitHub may be busy; the statement will appear here if he gets to it. Pull down in a few minutes to look.` }, { lost: true });
     return;
   }
+
+  // Turned away before he could begin: there is no statement to wait for.
+  if (await neverStarted(client, run)) {
+    if (!mine()) return;
+    letGo({ tone: "bad", link, text: `Your request never reached the butler, ${t}. ${NOT_STARTED}` });
+    return;
+  }
+  if (!mine()) return;
 
   // The run has finished: fetch the statement (GitHub can take a moment to serve the new file).
   p.phase = "fetching";

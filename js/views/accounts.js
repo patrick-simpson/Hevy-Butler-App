@@ -444,11 +444,15 @@ function requestBlock(ctx, { top, any }) {
 
   if (p) {
     const sending = p.phase === "sending";
-    const line = accountsWaitLine(t, lastWaitLine);
-    lastWaitLine = line.index;
+    // The line is kept with the request, so redrawing the page never changes it mid-sentence.
+    if (!p.line) {
+      const line = accountsWaitLine(t, lastWaitLine);
+      lastWaitLine = line.index;
+      p.line = line.text;
+    }
     block.append(h("div", { class: "acc-pending", id: "acc-pending" },
       h("p", { class: "acc-wait", id: "acc-wait", role: "status", "aria-live": "polite" },
-        sending ? `Ringing for him, ${t}…` : p.phase === "fetching" ? `Blotting the ink, ${t}…` : line.text),
+        sending ? `Ringing for him, ${t}…` : p.phase === "fetching" ? `Blotting the ink, ${t}…` : p.line),
       h("p", { class: "acc-wait-meta num" },
         `Requested at ${clockET(new Date(p.at))} ET · `,
         p.phase === "slow"
@@ -499,6 +503,7 @@ function keepWaitLineTurning(ctx) {
     const line = accountsWaitLine(ctx.title, lastWaitLine);
     lastWaitLine = line.index;
     el.setAttribute("aria-live", "off");   // screen readers hear the first line only
+    accState.pending.line = line.text;
     el.textContent = line.text;
   }, 6000);
 }

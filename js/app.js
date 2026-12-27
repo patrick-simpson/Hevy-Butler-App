@@ -1,12 +1,12 @@
 // The Butler's Ledger: app shell, routing, refresh, Sync and the top hat.
 
 // This file's edition; js/boot.js checks it matches the page and the styles.
-window.LEDGER_BUILD = "ledger-v14";
+window.LEDGER_BUILD = "ledger-v15";
 
 import { h, mount, clear, buzz, prefersReducedMotion } from "./dom.js";
 import { takeLeaf, turnLeaf, before, after, arrived, setupDetails } from "./motion.js";
 import { store } from "./store.js";
-import { liveClient, explain, explainStart, mergeSettings } from "./github.js";
+import { liveClient, explain, explainStart, mergeSettings, neverStarted, NOT_STARTED } from "./github.js";
 import { demoClient } from "./demo.js";
 import { effectiveTitle, loadingLine, makeBell, resignationLetter, folioNumber } from "./eggs.js";
 import { roman, ago, toDate, stampET } from "./time.js";
@@ -365,6 +365,13 @@ async function startRound(kind = "sync") {
 
   if (run.conclusion !== "success") {
     const cancelled = run.conclusion === "cancelled";
+    if (await neverStarted(client, run)) {
+      if (!stillMine()) return;
+      setRound({ kind, phase: "failed", at, run, note: NOT_STARTED });
+      slip(`The ${rehearse ? "rehearsal" : "round"} never began, ${t()}. ${NOT_STARTED}`, { tone: "warn", ms: 20000, link });
+      return;
+    }
+    if (!stillMine()) return;
     setRound({ kind, phase: "failed", at, run,
       note: cancelled ? "It was called off before it finished." : `It ended with "${run.conclusion}".` });
     slip(cancelled

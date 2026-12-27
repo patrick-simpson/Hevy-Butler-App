@@ -3,10 +3,10 @@
 // ones are folded away by number. The sending and waiting live in ../ask.js.
 
 import { h, prefersReducedMotion } from "../dom.js";
+import { desk, setDesk } from "./desk.js";
 import { fold } from "../motion.js";
-import { askState, loadConversation, sendQuestion, setFresh, setCareful, MAX_QUESTION } from "../ask.js";
-import { waitingLine } from "../eggs.js";
-import { store } from "../store.js";
+import { askState, loadConversation, sendQuestion, setFresh, setCareful, waitLine, MAX_QUESTION } from "../ask.js";
+import { longestWaitingLine } from "../eggs.js";
 import { toDate, dayKeyET, longDayET, clockET, shortDayET, yearET } from "../time.js";
 
 const SUGGESTIONS = [
@@ -92,7 +92,8 @@ export function renderAsk(ctx) {
   // ---- how the last question went, when it didn't simply arrive
   if (askState.note) {
     const n = askState.note;
-    page.append(h("div", { class: ["notice", n.tone || "plain", "ask-note"], role: "status" },
+    page.append(h("div", { class: ["notice", n.tone || "plain", "ask-note"], id: "ask-note", role: "status", tabindex: "-1" },
+      n.stamp ? h("p", { class: "ask-stamp", "aria-hidden": "true", dataset: { stamp: `note-${n.text}` } }, n.stamp) : null,
       h("p", null, n.text,
         n.link && n.link.href ? [" ", h("a", { href: n.link.href, target: "_blank", rel: "noopener noreferrer" }, n.link.label)] : null)));
   }
@@ -111,6 +112,7 @@ export function renderAsk(ctx) {
     "Answered by Claude Haiku 5.5, kept quick and thrifty; with \u201cThink harder\u201d on, by Claude Opus 5.6 at length (marked \u201cthought over\u201d). He reads your Hevy history, the ledger and the last few letters of this conversation. "
     + (ctx.demo ? "In the sample household the answers are invented and nothing is sent." : "Each question runs on GitHub, like his rounds.")));
 
+  askState.onPhase = (pending) => { movePhase(ctx, pending); };
   keepWaitingLineTurning(ctx);
   scrollWhenFitting(ctx, current, p);
   return page;
@@ -165,8 +167,9 @@ function exchange(ctx, m, { compact = false } = {}) {
   const answered = m.status === "answered" || (m.answer && !failed);
   const id = `ask-${String(m.ask_id || "").replace(/[^\w-]/g, "")}`;
   const careful = isCareful(m) && !failed;
+  const arriving = !!m.ask_id && askState.justAnswered === m.ask_id;   // the ink comes up as it is laid down
   const letter = answered || failed
-    ? h("article", { class: ["ask-letter", failed ? "is-failed" : "", careful ? "is-careful" : ""], "aria-label": failed ? "The butler could not answer" : careful ? "The butler's considered reply" : "The butler's reply", id: `${id}-letter`, tabindex: "-1" },
+    ? h("article", { class: ["ask-letter", arriving ? "is-arriving" : "", failed ? "is-failed" : "", careful ? "is-careful" : ""], "aria-label": failed ? "The butler could not answer" : careful ? "The butler's considered reply" : "The butler's reply", id: `${id}-letter`, tabindex: "-1" },
       h("p", { class: "ask-letter-head" },
         h("span", null, failed ? "The butler regrets" : "The butler replies",
           careful ? h("span", { class: "ask-careful-mark", title: "Answered by Claude Opus, thinking harder" }, "thought over") : null),
@@ -184,28 +187,60 @@ function isCareful(m) {
 }
 
 function pendingExchange(ctx, p) {
-  const sending = p.phase === "sending";
-  const line = waitingLine(ctx.title, store.lastWaitLine);
-  store.lastWaitLine = line.index;
   return h("li", { class: ["entry", "ask-exchange", "is-pending"], id: "ask-pending" },
     h("div", { class: "margin" }, marginClock(new Date(p.at))),
     h("div", { class: "body" },
       note(p.question),
       h("div", { class: "ask-letter is-pending" },
-        h("p", { class: "ask-letter-head" }, h("span", null, sending ? "Ringing for him" : "The butler is writing",
+        desk(p.phase, p.phaseAt || Date.now()),
+        h("p", { class: "ask-letter-head" }, h("span", null, h("span", { id: "ask-stage" }, STAGE[p.phase]),
           p.careful ? h("span", { class: "ask-careful-mark" }, "thinking harder") : null)),
-        h("p", { class: "ask-wait", id: "ask-wait", role: "status", "aria-live": "polite" },
-          sending ? `Ringing for him, ${ctx.title}…` : line.text),
-        p.phase === "slow"
-          ? h("p", { class: "ask-wait-meta ask-slow", role: "status" },
-            `Rung at ${clockET(new Date(p.at))} ET. He's taking his time over this one, ${ctx.title}. I shall keep watching.`)
-          : h("p", { class: "ask-wait-meta" },
-            `Rung at ${clockET(new Date(p.at))} ET · ${p.careful ? "thinking harder takes a little longer" : "usually a minute or so"}`))));
+        // The longest line lies unseen beneath, so the box is always tall enough
+        // and nothing below it moves when the line changes.
+        h("div", { class: "ask-wait" },
+          h("p", { class: "ask-wait-room", "aria-hidden": "true" }, longestWaitingLine(ctx.title)),
+          h("p", { id: "ask-wait", role: "status", "aria-live": "polite" },
+            waitLine(ctx))),
+        h("p", { class: "ask-wait-meta", id: "ask-wait-meta" }, waitMeta(ctx, p)))));
+}
+
+const STAGE = {
+  sending: "Ringing for him", waiting: "He is on his way", running: "The butler is writing",
+  slow: "The butler is writing", fetching: "The butler has finished",
+};
+
+function waitMeta(ctx, p) {
+  const rung = `Rung at ${clockET(new Date(p.at))} ET`;
+  if (p.phase === "slow") return `${rung}. He's taking his time over this one, ${ctx.title}. I shall keep watching.`;
+  return `${rung} · ${p.careful ? "a little longer than usual" : "about a minute"}`;
+}
+
+/** One line of words gives way to the next. */
+function say(el, text) {
+  if (!el || el.textContent === text) return;
+  if (prefersReducedMotion() || typeof el.animate !== "function") { el.textContent = text; return; }
+  const out = el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-3px)" }], { duration: 160, easing: "ease-in", fill: "forwards" });
+  const swap = () => {
+    el.textContent = text;
+    out.cancel();
+    el.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" });
+  };
+  out.finished.then(swap, () => { /* overtaken */ });
+}
+
+/** The next stage of the wait, shown where it stands. */
+function movePhase(ctx, p) {
+  const el = document.querySelector("#ask-pending .desk");
+  if (!el) return;
+  setDesk(el, p.phase, p.phaseAt);
+  say(document.getElementById("ask-stage"), STAGE[p.phase]);
+  say(document.getElementById("ask-wait"), waitLine(ctx));
+  say(document.getElementById("ask-wait-meta"), waitMeta(ctx, p));
 }
 
 /** While waiting, a fresh line every few seconds, so the page plainly isn't stuck. */
 function keepWaitingLineTurning(ctx) {
-  const waiting = askState.pending && askState.pending.phase !== "sending";
+  const waiting = !!askState.pending;
   if (!waiting || prefersReducedMotion()) {
     clearInterval(waitTimer);
     waitTimer = null;
@@ -215,27 +250,31 @@ function keepWaitingLineTurning(ctx) {
   waitTimer = setInterval(() => {
     const el = document.getElementById("ask-wait");
     if (!askState.pending) { clearInterval(waitTimer); waitTimer = null; return; }
-    if (!el) return;
-    const line = waitingLine(ctx.title, store.lastWaitLine);
-    store.lastWaitLine = line.index;
+    if (!el || !["running", "slow"].includes(askState.pending.phase)) return;
     el.setAttribute("aria-live", "off");   // screen readers hear the first line only
-    el.textContent = line.text;
-  }, 4500);
+    say(el, waitLine(ctx, { next: true }));
+  }, 7000);
 }
 
-/** On opening the page, or when an answer arrives, bring the newest letter into view. */
+/**
+ * On opening the page, or when an answer arrives, bring the newest letter into
+ * view; when a question came to nothing, the note saying why (never an older
+ * letter, which would look like the answer).
+ */
 function scrollWhenFitting(ctx, current, p) {
   let target = null;
   if (askState.justAnswered) target = `ask-${askState.justAnswered.replace(/[^\w-]/g, "")}`;
   else if (p) target = "ask-pending";
+  else if (askState.note) target = "ask-note";
   else if (current && current.messages.length > 1) {
     const last = current.messages[current.messages.length - 1];
     target = `ask-${String(last.ask_id || "").replace(/[^\w-]/g, "")}`;
   }
-  const key = `${target}|${askState.justAnswered || ""}|${p ? p.ask_id : ""}`;
+  const key = `${target}|${askState.justAnswered || ""}|${p ? p.ask_id : ""}|${askState.note ? askState.note.text : ""}`;
   if (!target || key === lastScrolled) return;
   lastScrolled = key;
-  const smooth = !!askState.justAnswered && !prefersReducedMotion();
+  const smooth = !!(askState.justAnswered || (p && p.phase === "sending")) && !prefersReducedMotion();
+  if (askState.justAnswered) doffHat();
   askState.justAnswered = null;
   // After the app has put the page in place (and scrolled it to the top).
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -244,8 +283,21 @@ function scrollWhenFitting(ctx, current, p) {
     const bar = document.querySelector(".top");
     const clear = (bar ? bar.getBoundingClientRect().height : 120) + 12;   // clear of the masthead
     const top = el.getBoundingClientRect().top + window.scrollY - clear;
+    if (target === "ask-note") {
+      const r = el.getBoundingClientRect();
+      if (r.top < clear || r.bottom > window.innerHeight - 90) window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+      return;
+    }
     if (top > 40) window.scrollTo({ top, behavior: smooth ? "smooth" : "auto" });
   }));
+}
+
+/** The hat at the top of the page is raised as his letter is laid down. */
+function doffHat() {
+  const hat = document.getElementById("hat");
+  if (!hat || prefersReducedMotion()) return;
+  hat.classList.remove("is-rung");
+  setTimeout(() => hat.classList.add("is-rung"), 120);
 }
 
 // ------------------------------------------------------------ the composer --

@@ -124,6 +124,15 @@ export function waitingLine(title, last) {
   return { index: i, text: WAITING[i].replaceAll("{t}", title) };
 }
 
+// Before he has begun, and once he has finished.
+export const SUMMONED = "The bell is rung, {t}. I hear footsteps on the stairs.";
+export const BLOTTING = "Blotting the ink, {t}…";
+
+/** The longest of them, so the page can keep room for any. */
+export function longestWaitingLine(title) {
+  return WAITING.reduce((a, b) => (b.length > a.length ? b : a)).replaceAll("{t}", title);
+}
+
 // --------------------------------------------------- ring for the butler --
 
 const RINGS = [

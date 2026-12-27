@@ -35,7 +35,7 @@
    ========================================================================== */
 
 :root {
-  --ledger-build: "ledger-v14";   /* must match sw.js VERSION; see tools/bump_version.py */
+  --ledger-build: "ledger-v15";   /* must match sw.js VERSION; see tools/bump_version.py */
   --paper: #F4EEE1;
   --paper-light: #FBF8F1;     /* memos, inputs: a fresher sheet */
   --paper-deep: #E9DFC9;      /* section tabs not in use */
@@ -790,7 +790,155 @@ main { display: block; outline: none; }
 .ask-letter.is-failed { border-top: 2px solid var(--ochre); background: transparent; border-style: dashed; border-top-style: solid; }
 .ask-letter.is-failed .ask-letter-body { font-style: italic; color: var(--ink-2); }
 .ask-letter.is-pending { background: transparent; border: 1px dashed var(--ink-3); border-top: 2px solid var(--ink-3); }
-.ask-wait { font-style: italic; color: var(--ink); min-height: calc(var(--lh) * 2); }
+.ask-wait { display: grid; font-style: italic; color: var(--ink); }
+.ask-wait > p { grid-area: 1 / 1; margin: 0; }
+.ask-wait-room { visibility: hidden; }
+#ask-wait, #ask-stage, #ask-wait-meta { will-change: opacity; }
+#ask-stage { display: inline-block; }
+
+/* The butler's desk (js/views/desk.js). Each part's resting state is the finished
+   picture, so with "reduce motion" set it is simply a drawing of him at work. */
+.desk {
+  position: relative; height: 6.25rem; margin-bottom: 0.6rem;
+  clip-path: inset(0 -0.9rem);   /* he comes and goes below the desk's edge */
+  border-bottom: 3px double var(--ink-2);
+}
+.desk svg { display: block; overflow: visible; }
+.desk-ring, .desk-butler, .desk-work { transition: transform 0.55s cubic-bezier(.3, 1.2, .5, 1), opacity 0.3s ease-out; }
+
+.desk-ring { position: absolute; left: 0; right: 0; bottom: 0; }
+.desk-bell { width: 7.5rem; height: 4.6875rem; margin: 0 auto -0.4rem; }
+.desk-dome-body, .desk-foot, .desk-knob { fill: var(--ink); }
+.desk-dome-body { fill: var(--paper-deep); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
+.desk-dome-shine, .desk-peal path { fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-linecap: round; }
+.desk-peal path { stroke: var(--red); stroke-width: 2; }
+.desk-dome { transform-origin: 48px 48px; }
+.desk-peal { transform-origin: 48px 34px; }
+
+.desk-butler { position: absolute; left: 0; bottom: 0.35rem; width: 4.5rem; height: 5.34rem; }
+.desk-moustache { fill: var(--ink); transform-origin: 32px 62px; }
+.desk-hat { transform-origin: 32px 48px; }
+
+.desk-work { position: absolute; left: 5rem; right: 0; bottom: 0; top: 0; }
+.desk-sheet {
+  position: absolute; left: 0; right: 2.4rem; top: 0.9rem; bottom: 0.5rem;
+  padding: 0.55rem 0.6rem 0;
+  background: var(--paper-light); border: 1px solid var(--paper-edge);
+  box-shadow: var(--lies);
+  transform-origin: 0 100%;
+}
+.desk-line { height: 1.2rem; border-bottom: 1px solid var(--rule-feint); }
+.desk-pane, .desk-ink { height: 100%; }
+.desk-pane { overflow: hidden; }
+.desk-line-3 .desk-pane { width: 52%; }
+.desk-line-3 .desk-ink svg { width: calc(100% / 0.52); }
+.desk-ink svg { width: 100%; height: 100%; }
+.desk-ink path { fill: none; stroke: var(--ink); stroke-width: 0.95; stroke-linecap: round; stroke-linejoin: round; }
+.desk-rail { position: absolute; left: 0.6rem; right: 0.6rem; top: 1.45rem; height: 0; transform: translate(100%, 1.6rem); }
+.desk-pen { position: absolute; left: -0.1rem; bottom: 0; width: 2.1rem; height: 2.31rem; transform-origin: 5% 98%; }
+.desk-feather { fill: var(--paper); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+.desk-quill { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
+.desk-inkwell { position: absolute; right: 0; bottom: 0; width: 1.8rem; height: 1.8rem; }
+.desk-inkwell path { fill: var(--ink); }
+
+/* The bell, rung every few seconds until he comes. */
+.desk[data-scene="ring"] .desk-butler { transform: translateY(115%); }
+.desk[data-scene="ring"] .desk-work { transform: translateX(2rem); opacity: 0; }
+.desk[data-scene="ring"] .desk-knob { animation: desk-knob 2.8s ease-out var(--since) infinite; }
+.desk[data-scene="ring"] .desk-dome { animation: desk-dome 2.8s ease-out var(--since) infinite; }
+.desk[data-scene="ring"] .desk-peal { animation: desk-peal 2.8s ease-out var(--since) infinite; }
+.desk:not([data-scene="ring"]) .desk-ring { transform: translateY(115%); }
+@keyframes desk-knob { 0%, 16%, 100% { transform: none; } 4%, 11% { transform: translateY(4px); } 7.5% { transform: none; } }
+@keyframes desk-dome {
+  0%, 3%, 34%, 100% { transform: none; }
+  6% { transform: rotate(-2.4deg); } 10% { transform: rotate(2.2deg); } 14% { transform: rotate(-2deg); }
+  19% { transform: rotate(1.4deg); } 25% { transform: rotate(-0.7deg); }
+}
+@keyframes desk-peal {
+  0%, 3% { opacity: 0; transform: scale(0.82); }
+  9% { opacity: 1; transform: scale(1); }
+  24% { opacity: 1; transform: scale(1.03); }
+  48%, 100% { opacity: 0; transform: scale(1.1); }
+}
+
+/* Writing: three lines, a dip of the pen, and a fresh sheet; ten seconds in all.
+   The pane slides right while the ink inside slides left by as much, so the
+   writing stands still and is uncovered as the pen goes by. */
+.desk[data-scene="write"] :is(.desk-sheet, .desk-pane, .desk-ink, .desk-rail, .desk-hat) {
+  animation: 10s linear var(--since) infinite;
+}
+.desk[data-scene="write"] .desk-sheet { animation-name: desk-sheet; }
+.desk[data-scene="write"] .desk-rail { animation-name: desk-rail; }
+.desk[data-scene="write"] .desk-hat { animation-name: desk-hat; }
+.desk[data-scene="write"] .desk-line-1 .desk-pane { animation-name: desk-pane-1; }
+.desk[data-scene="write"] .desk-line-1 .desk-ink { animation-name: desk-ink-1; }
+.desk[data-scene="write"] .desk-line-2 .desk-pane { animation-name: desk-pane-2; }
+.desk[data-scene="write"] .desk-line-2 .desk-ink { animation-name: desk-ink-2; }
+.desk[data-scene="write"] .desk-line-3 .desk-pane { animation-name: desk-pane-3; }
+.desk[data-scene="write"] .desk-line-3 .desk-ink { animation-name: desk-ink-3; }
+.desk[data-scene="write"] .desk-pen { animation: desk-pen 0.34s ease-in-out infinite alternate; }
+.desk[data-scene="write"] .desk-moustache { animation: desk-moustache 3.4s ease-in-out var(--since) infinite; }
+@keyframes desk-pane-1 { 0%, 4%, 92.6%, 100% { transform: translateX(-100%); } 27%, 92.5% { transform: none; } }
+@keyframes desk-ink-1 { 0%, 4%, 92.6%, 100% { transform: translateX(100%); } 27%, 92.5% { transform: none; } }
+@keyframes desk-pane-2 { 0%, 31%, 92.6%, 100% { transform: translateX(-100%); } 54%, 92.5% { transform: none; } }
+@keyframes desk-ink-2 { 0%, 31%, 92.6%, 100% { transform: translateX(100%); } 54%, 92.5% { transform: none; } }
+@keyframes desk-pane-3 { 0%, 58%, 92.6%, 100% { transform: translateX(-100%); } 72%, 92.5% { transform: none; } }
+@keyframes desk-ink-3 { 0%, 58%, 92.6%, 100% { transform: translateX(100%); } 72%, 92.5% { transform: none; } }
+@keyframes desk-rail {
+  0%, 4% { transform: translate(0, 0); }
+  27% { transform: translate(100%, 0); }
+  31% { transform: translate(0, 1.2rem); }
+  54% { transform: translate(100%, 1.2rem); }
+  58% { transform: translate(0, 2.4rem); }
+  72% { transform: translate(52%, 2.4rem); }
+  78%, 88% { transform: translate(calc(100% + 1.9rem), 1.5rem); }
+  81%, 85% { transform: translate(calc(100% + 1.9rem), 2.2rem); }
+  97%, 100% { transform: translate(0, 0); }
+}
+@keyframes desk-pen { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+@keyframes desk-sheet {
+  0%, 87% { transform: none; opacity: 1; animation-timing-function: ease-in; }
+  92% { transform: translate(-1.2rem, -2.2rem) rotate(-9deg); opacity: 0; animation-timing-function: step-end; }
+  93% { transform: translateY(1.2rem); opacity: 0; animation-timing-function: ease-out; }
+  98%, 100% { transform: none; opacity: 1; }
+}
+@keyframes desk-hat {
+  0%, 26%, 31%, 53%, 58%, 74%, 90%, 100% { transform: none; }
+  28.5%, 55.5% { transform: translateY(-1.5px) rotate(-2.5deg); }
+  80% { transform: translateY(-3px) rotate(5deg); }
+}
+@keyframes desk-moustache {
+  0%, 60%, 100% { transform: none; }
+  68% { transform: scale(1.07, 0.94) rotate(2.5deg); }
+  76% { transform: scale(0.96, 1.05) rotate(-2.5deg); }
+  84% { transform: scale(1.04, 0.98); }
+}
+
+/* Finished: the pen is laid by, and up goes the hat. */
+.desk[data-scene="blot"] .desk-rail { transform: translate(calc(100% + 1.9rem), 2.2rem); }
+.desk[data-scene="blot"] .desk-hat { animation: desk-doff 1.8s cubic-bezier(.3, 0, .3, 1) infinite; }
+@keyframes desk-doff {
+  0%, 70%, 100% { transform: none; }
+  22%, 44% { transform: translate(3px, -9px) rotate(14deg); }
+}
+
+/* His letter, just laid down (the question above it stays put): then the ink
+   comes up a paragraph at a time. */
+.ask-letter.is-arriving { animation: letter-down 0.36s cubic-bezier(.22, .8, .3, 1); }
+@keyframes letter-down { from { opacity: 0; transform: translateY(-14px) rotate(-0.8deg); } }
+.ask-letter.is-arriving .ask-letter-body > p { animation: ink-up 0.5s ease-out 0.75s backwards; }
+.ask-letter.is-arriving .ask-letter-body > p:nth-child(1) { animation-delay: 0.15s; }
+.ask-letter.is-arriving .ask-letter-body > p:nth-child(2) { animation-delay: 0.35s; }
+.ask-letter.is-arriving .ask-letter-body > p:nth-child(3) { animation-delay: 0.55s; }
+@keyframes ink-up { from { opacity: 0; transform: translateY(6px); } }
+
+/* A question that came back unopened. */
+.ask-stamp {
+  width: fit-content; margin: 0.2rem 0 0.6rem; padding: 0 0.6rem;
+  border: 2px solid var(--red); color: var(--red);
+  font-variant-caps: all-small-caps; letter-spacing: 0.14em; font-weight: 600; font-size: 1.25rem; line-height: 1.75rem;
+  transform: rotate(-4deg);
+}
 .ask-wait-meta { margin-top: 0.25rem; font-size: 0.9375rem; line-height: 1.3rem; color: var(--ink-3); }
 .ask-noanswer { margin-top: 0.25rem; font-style: italic; }
 .ask-empty { margin-top: 0; }

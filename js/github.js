@@ -160,6 +160,26 @@ export function explainAccounts(err, repo) {
   return explain(err, repo);
 }
 
+/**
+ * True when GitHub turned a run away at the door: it "failed" without ever
+ * being given a machine or taking a single step. The butler never saw it, so
+ * there is no answer to wait for. False whenever that can't be told.
+ */
+export async function neverStarted(client, run) {
+  if (!run || run.conclusion !== "failure" || typeof client.runJobs !== "function") return false;
+  try {
+    const jobs = await client.runJobs(run.id);
+    return jobs.length > 0 && jobs.every((j) => !j.runner_id && !(j.steps && j.steps.length));
+  } catch (_) {
+    return false;
+  }
+}
+
+/** What to do about it. (GitHub's exact reason is on the run's own page.) */
+export const NOT_STARTED = "GitHub refused to start him, so he never saw it. That is nearly always a payment that failed "
+  + "or a spending limit that has been reached: on GitHub, look under Settings, then \"Billing and licensing\". "
+  + "Nothing will run until that is put right.";
+
 // --- base64 that survives emoji and accents -------------------------------
 
 export function toBase64(text) {
@@ -365,6 +385,12 @@ export function liveClient(token, repo) {
 
     /** One round, by its id. */
     run(id) { return call("GET", `${R}/actions/runs/${id}`, { area: "actions" }); },
+
+    /** The jobs inside one run: whether each was given a machine, and its steps. */
+    async runJobs(id) {
+      const res = await call("GET", `${R}/actions/runs/${id}/jobs`, { area: "actions" });
+      return (res && Array.isArray(res.jobs)) ? res.jobs : [];
+    },
 
     // --- A word with the butler (the ask.yml workflow) --------------------
 
