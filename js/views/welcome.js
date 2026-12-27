@@ -99,7 +99,7 @@ export function renderWelcome(ctx, startLive, startDemo) {
       h("p", { class: "eyebrow" }, "The Deadlift Butler · at your service"),
       h("h1", { class: "display" }, "Good day, Sir."),
       h("p", { class: "lede" },
-        "I look in on your Hevy workouts twice a day, at about 10 in the morning and 10 at night, Eastern, and whenever you tap Sync. I write down how each lift is coming along, suggest what to do next, and wait for your word on anything bold. This ledger is where you read it all."),
+        "Whenever you tap Sync I look in on Hevy and review every workout since the last time. I write down how each lift is coming along, suggest what to do next, and wait for your word on anything bold. This ledger is where you read it all."),
     ),
 
     h("section", { class: "entry choice", "aria-labelledby": "choice-demo" },

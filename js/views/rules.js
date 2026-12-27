@@ -520,7 +520,7 @@ function roundsBlock(ctx) {
     h("h2", { id: "rounds-h", class: "section-label" }, "The butler's rounds"),
     runLine(ctx),
     h("p", { class: "field-help" },
-      "He looks in twice a day, at about 10 in the morning and 10 at night, Eastern. You needn't wait: tap ",
+      "He goes only when you send for him, and catches up on every workout since the last time, however long ago. Tap ",
       h("b", null, "Sync"), " at the top of any page, or here:"),
     h("div", { class: "actions stack" },
       h("button", { type: "button", class: "btn", id: "rounds-sync", disabled: busy, onclick: () => ctx.sync() }, "Check for new workouts now"),

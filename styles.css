@@ -35,7 +35,7 @@
    ========================================================================== */
 
 :root {
-  --ledger-build: "ledger-v15";   /* must match sw.js VERSION; see tools/bump_version.py */
+  --ledger-build: "ledger-v16";   /* must match sw.js VERSION; see tools/bump_version.py */
   --paper: #F4EEE1;
   --paper-light: #FBF8F1;     /* memos, inputs: a fresher sheet */
   --paper-deep: #E9DFC9;      /* section tabs not in use */

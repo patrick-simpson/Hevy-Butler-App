@@ -1,16 +1,16 @@
 # The Butler's Ledger
 
 The phone app for **The Deadlift Butler**, the polite British butler who looks in
-on your Hevy workouts twice a day (about 10 in the morning and 10 at night,
-Eastern) and coaches you along.
+on your Hevy workouts whenever you tap **Sync** and coaches you along.
 
 Open it here: **https://patrick-simpson.github.io/Hevy-Butler-App/**
 
 ## What it does
 
-- **Sync** (the button at the top right): makes the butler check Hevy right now
-  instead of waiting for his next look-in. He does a full round, and the ledger
-  shows what he found when he is done, usually within a minute or two.
+- **Sync** (the button at the top right): sends the butler to check Hevy. He
+  only goes when you ask (it saves GitHub's free minutes), and he catches up on
+  every workout since your last Sync, however long ago that was, with a report on
+  each. The ledger shows what he found when he is done, usually within a minute or two.
   Pulling down on the page only re-reads the ledger.
 - **Ledger**: at the top, the butler's report on your latest workout: his
   message, the figures (time taken, exercises, sets, total weight moved and how

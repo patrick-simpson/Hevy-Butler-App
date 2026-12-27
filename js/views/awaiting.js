@@ -151,7 +151,7 @@ function statusLine(ctx, att, number) {
     : `As you wish, ${t}. I am showing it out; this is usually done within a minute or two.`;
   else if (att.phase === "done") text = att.reply || "Done.";
   else if (att.phase === "moot") text = `This one had already been dealt with, ${t}, or replaced by a fresher proposal, so your word changed nothing.`;
-  else if (att.phase === "timeout") text = `This is taking longer than the usual minute or two, ${t}. Your word won't be lost: if GitHub has dropped it, I shall see to it at my next check (about 10 in the morning or 10 at night, Eastern), or sooner if you tap Sync.`;
+  else if (att.phase === "timeout") text = `This is taking longer than the usual minute or two, ${t}. Your word won't be lost: if GitHub has dropped it, I shall see to it when you next tap Sync.`;
   else text = att.note || "Something went wrong.";
   return h("div", { class: ["memo-status", `phase-${att.phase}`], role: "status", id: `memo-${number}-status`, tabindex: "-1" },
     h("p", null, att.phase === "done" ? h("span", { class: "reply-label" }, "The butler replies: ") : null, text),

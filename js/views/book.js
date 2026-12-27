@@ -1,7 +1,7 @@
 // THE HOUSEHOLD BOOK: everything the butler has done, newest first, by day.
 
 import { h, arrows } from "../dom.js";
-import { toDate, dayKeyET, longDayET, clockET } from "../time.js";
+import { toDate, dayKeyET, longDayET, shortDayET, clockET } from "../time.js";
 import { compactReport, compactPs } from "./report.js";
 
 const KINDS = {
@@ -59,6 +59,10 @@ function bookEntry(e, d) {
   // Approvals and declines carry the proposal's issue title; the kind label already says what it was.
   const workout = String(e.workout || "").replace(/^🎩\s*/u, "").replace(/^A proposal regarding\s+/i, "");
 
+  // Caught up on later than it was done: say which day's workout this was.
+  const done = toDate(e.report && e.report.start_time);
+  const late = done && d && dayKeyET(done) !== dayKeyET(d) ? `, ${shortDayET(done)}` : "";
+
   const li = h("li", { class: ["entry", "log", `log-${kind}`] },
     h("div", { class: "margin" },
       h("span", { class: "time num" }, clock || ""),
@@ -66,7 +70,7 @@ function bookEntry(e, d) {
     h("div", { class: "body" },
       h("p", { class: "log-kind" },
         h("span", { class: "kind-label" }, k.label),
-        workout ? h("span", { class: "kind-note" }, ` · ${workout}`) : k.note ? h("span", { class: "kind-note" }, ` · ${k.note}`) : null),
+        workout ? h("span", { class: "kind-note" }, ` · ${workout}${late}`) : k.note ? h("span", { class: "kind-note" }, ` · ${k.note}`) : null),
       e.message ? h("p", { class: "log-message" }, arrows(e.message)) : null,
       // A review's report in brief: the figures, what went well, next time's targets, the P.S.
       e.report && typeof e.report === "object"

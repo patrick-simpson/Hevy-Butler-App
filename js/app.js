@@ -1,7 +1,7 @@
 // The Butler's Ledger: app shell, routing, refresh, Sync and the top hat.
 
 // This file's edition; js/boot.js checks it matches the page and the styles.
-window.LEDGER_BUILD = "ledger-v15";
+window.LEDGER_BUILD = "ledger-v16";
 
 import { h, mount, clear, buzz, prefersReducedMotion } from "./dom.js";
 import { takeLeaf, turnLeaf, before, after, arrived, setupDetails } from "./motion.js";
@@ -259,7 +259,7 @@ async function refresh({ quiet = false } = {}) {
 // to finish, then re-read the ledger and say what he found. "Rehearse" (House
 // Rules) is the same with dry_run "true". One round at a time from this phone.
 
-const ROUND_LIMIT = 6 * 60 * 1000;   // after this, stop waiting (the round carries on)
+const ROUND_LIMIT = 12 * 60 * 1000;  // after this, stop waiting (the round carries on)
 const isBusy = (r) => !!r && (r.phase === "sending" || r.phase === "waiting");
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -405,7 +405,7 @@ function syncSummary(before, after) {
     const name = reviews[0].workout;
     return `I found a new workout${name ? `, ${name},` : ""} and reviewed it, ${t}.${awaits}`;
   }
-  if (reviews.length > 1) return `I found ${reviews.length} new workouts and reviewed them, ${t}.${awaits}`;
+  if (reviews.length > 1) return `I found ${reviews.length} new workouts and reviewed them all, ${t}. The newest is on the Ledger; the others are in the Book.${awaits}`;
   if (added.some((e) => e.kind === "baseline")) return `I have taken stock of your workouts so far, ${t}. The ledger is ready.`;
   const lw = after.last_workout;
   const prev = before && before.last_workout;
